@@ -1,0 +1,34 @@
+rules_version = '2';
+// Regras do Diário da Tumba (extensão do Owlbear).
+// Todo mundo entra com login anônimo. Jogadores leem e editam o diário, as missões e os NPCs revelados.
+// Nada é apagado de verdade pelo app (vai para a lixeira com apagado = true).
+// O catálogo do mestre (NPCs ocultos e segredos) fica num caminho que só quem sabe a senha do mestre
+// consegue montar: mestre/{sha256 da senha}/... e não é possível listar esse nível.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function logado() { return request.auth != null; }
+    function textoOk(d) {
+      return d.keys().size() < 40
+        && (!('texto' in d) || (d.texto is string && d.texto.size() < 60000))
+        && (!('titulo' in d) || (d.titulo is string && d.titulo.size() < 300))
+        && (!('nome' in d) || (d.nome is string && d.nome.size() < 200));
+    }
+
+    match /campanhas/{camp}/{col}/{id} {
+      allow read: if logado() && col in ['diario', 'missoes', 'npcs', 'historico'];
+      allow create, update: if logado() && col in ['diario', 'missoes', 'npcs', 'historico']
+        && textoOk(request.resource.data);
+      allow delete: if false;
+
+      match /notas/{nota} {
+        allow read: if logado() && col == 'npcs';
+        allow create, update: if logado() && col == 'npcs' && textoOk(request.resource.data);
+        allow delete: if logado() && col == 'npcs' && resource.data.autorUid == request.auth.uid;
+      }
+    }
+
+    match /campanhas/{camp}/mestre/{chave}/{col}/{id} {
+      allow read, write: if logado() && chave.size() == 64;
+    }
+  }
+}

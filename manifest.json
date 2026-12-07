@@ -1,0 +1,16 @@
+{
+  "name": "Diário da Tumba",
+  "version": "1.0.0",
+  "manifest_version": 1,
+  "author": "lowalonso",
+  "description": "Diário da campanha, NPCs e missões da Tumba da Aniquilação. Os jogadores editam juntos e tudo fica salvo no Firebase.",
+  "homepage_url": "https://github.com/lowalonso/tumba-diario-owlbear",
+  "action": {
+    "title": "Diário da Tumba",
+    "icon": "/tumba-diario-owlbear/icon.svg",
+    "popover": "/tumba-diario-owlbear/index.html",
+    "height": 760,
+    "width": 440
+  },
+  "background_url": "/tumba-diario-owlbear/background.html"
+}
