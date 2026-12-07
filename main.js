@@ -335,27 +335,44 @@ async function hexDoToken() {
   const sel = await OBR.player.getSelection();
   if (!sel?.length) { toast("Selecione um token no mapa primeiro."); return null; }
   const [item] = await OBR.scene.items.getItems(sel.slice(0, 1));
-  const hex = hexDaPosicao(item.position, cal);
+  const hex = await hexDaPosicao(item.position, cal);
   if (!hex) toast("Esse token está fora do mapa de Chult.");
   return hex;
 }
 
-// Hexágonos de topo achatado em colunas; colunas ímpares descem meio hexágono (ou sobem, conforme cal.colunaImparDesce).
-// cal = { x0, y0, largura (distância entre centros de colunas), altura (entre centros de linhas), col0, lin0, colunaImparDesce }
-function hexDaPosicao(p, cal) {
-  const colF = (p.x - cal.x0) / cal.largura;
-  let melhor = null;
-  for (const c of [Math.floor(colF), Math.ceil(colF)]) {
-    const coluna = cal.col0 + c;
-    const desloca = ((coluna % 2) + 2) % 2 === 1 ? (cal.colunaImparDesce ? 0.5 : -0.5) : 0;
-    const l = Math.round((p.y - cal.y0) / cal.altura - desloca);
-    const cx = cal.x0 + c * cal.largura;
-    const cy = cal.y0 + (l + desloca) * cal.altura;
-    const dist = Math.hypot(p.x - cx, p.y - cy);
-    if (!melhor || dist < melhor.dist) melhor = { dist, coluna, linha: cal.lin0 + l };
-  }
-  if (!melhor || melhor.coluna < 0 || melhor.linha < 0 || melhor.coluna > 99 || melhor.linha > 99) return null;
-  return String(melhor.coluna).padStart(2, "0") + String(melhor.linha).padStart(2, "0");
+// Hexágonos de topo achatado (flat-top). A calibração guarda o centro de um hexágono conhecido
+// (ex.: 4120, Porto Nyanzaru), o passo entre colunas e linhas e se a coluna vizinha fica meio hexágono abaixo.
+// cal = { x0, y0, largura, altura, col0, lin0, vizinhaDesce }
+async function hexDaPosicao(p, cal) {
+  let c = p;
+  try { c = await OBR.scene.grid.snapPosition(p, 1, false, true); } catch { /* usa a posição crua */ }
+  const dc = Math.round((c.x - cal.x0) / cal.largura);
+  const meio = Math.abs(dc) % 2 === 1 ? (cal.vizinhaDesce ? 0.5 : -0.5) : 0;
+  const dl = Math.round((c.y - cal.y0) / cal.altura - meio);
+  const coluna = cal.col0 + dc;
+  const linha = cal.lin0 + dl;
+  if (coluna < 0 || linha < 0 || coluna > 99 || linha > 99) return null;
+  return String(coluna).padStart(2, "0") + String(linha).padStart(2, "0");
+}
+
+async function calibrarHex(numero) {
+  const hex = normalizarHex(numero);
+  if (hex.length !== 4) return toast("Digite o número de 4 dígitos do hexágono onde está o token (ex.: 4120).");
+  const sel = await OBR.player.getSelection();
+  if (!sel?.length) return toast("Selecione um token que esteja no centro desse hexágono.");
+  const [item] = await OBR.scene.items.getItems(sel.slice(0, 1));
+  const dpi = await OBR.scene.grid.getDpi();
+  const centro = await OBR.scene.grid.snapPosition(item.position, 1, false, true);
+  // No mapa de Chult cada coluna avança 57,51 px e cada linha 66,75 px da imagem (uma célula = uma linha).
+  const largura = dpi * (57.51 / 66.75);
+  const vizinho = await OBR.scene.grid.snapPosition({ x: centro.x + largura, y: centro.y }, 1, false, true);
+  const cal = {
+    x0: centro.x, y0: centro.y, largura, altura: dpi,
+    col0: Number(hex.slice(0, 2)), lin0: Number(hex.slice(2)),
+    vizinhaDesce: vizinho.y > centro.y,
+  };
+  await salvarConfig({ hexMapa: cal });
+  toast(`Grade calibrada no hexágono ${hex}.`);
 }
 
 function filtroNpc(n) {
@@ -488,6 +505,11 @@ function renderMestre(el) {
     ${lixo.map((l) => `<div class="linha-cat"><div class="txt"><b>${esc(l.nome || "Sem título")}</b><small>${l.tipo}</small></div><button class="btn mini" data-restaurar="${l.col}:${l.id}">Restaurar</button></div>`).join("")}
   </div>`;
 
+  if (st.obr) {
+    html += `<div class="painel"><h3>Grade de hexágonos</h3>
+      <p>${st.cfg?.hexMapa ? `Calibrada no hexágono ${String(st.cfg.hexMapa.col0).padStart(2, "0")}${String(st.cfg.hexMapa.lin0).padStart(2, "0")}.` : "Ainda não calibrada."} Para o diário descobrir o número do hexágono pela posição de um token: na cena de Chult, ponha um token num hexágono conhecido (ex.: 4120, Porto Nyanzaru), selecione-o, digite o número e toque em Calibrar.</p>
+      <div class="nota-nova"><input id="hexCal" class="input" inputmode="numeric" maxlength="4" placeholder="4120" value="4120"><button class="btn" id="btnCal">Calibrar</button><button class="btn" id="btnTesteHex">Testar</button></div></div>`;
+  }
   html += `<div class="painel"><h3>Firebase</h3>
     <p>Projeto <b>${esc(st.cfg?.firebase?.projectId)}</b>, campanha <b>${esc(st.cfg?.campanha || "tumba-da-aniquilacao")}</b>.</p>
     <button class="btn mini" id="trocarCfg">Trocar configuração</button></div>`;
@@ -507,6 +529,8 @@ function renderMestre(el) {
   $("#importar", el)?.addEventListener("change", importar);
   $("#importarTumba", el)?.addEventListener("click", importarTumba);
   $("#trocarCfg", el)?.addEventListener("click", () => mostrarSetup(true));
+  $("#btnCal", el)?.addEventListener("click", () => calibrarHex($("#hexCal").value).catch((e) => { console.error(e); toast("Não consegui calibrar."); }));
+  $("#btnTesteHex", el)?.addEventListener("click", async () => { const h = await hexDoToken(); if (h) toast(`O token selecionado está no hexágono ${h}.`); });
   $$("[data-abrir]", el).forEach((b) => b.addEventListener("click", () => abrirSheet({ tipo: "cat", id: b.dataset.abrir })));
   $$("[data-revelar]", el).forEach((b) => b.addEventListener("click", async () => {
     const n = st.catalogo.find((x) => x.id === b.dataset.revelar);
