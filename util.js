@@ -14,7 +14,30 @@ export const TIPOS_DIARIO = {
   rumor: { nome: "Rumor", cor: "#7cc7ff" },
   tesouro: { nome: "Tesouro", cor: "#6fdc96" },
   nota: { nome: "Nota", cor: "#a39dbb" },
+  hex: { nome: "Hexágono", cor: "#6fcf9f" },
 };
+
+// Terrenos da exploração de Chult (tabelas de encontros do livro).
+export const TERRENOS = {
+  praia: "Praia",
+  selva: "Selva (sem mortos-vivos)",
+  selvaMenor: "Selva (mortos-vivos menores)",
+  selvaMaior: "Selva (mortos-vivos maiores)",
+  montanha: "Montanhas",
+  rio: "Rio",
+  ruinas: "Ruínas",
+  pantano: "Pântano",
+  ermo: "Terra devastada",
+  mar: "Mar",
+  cidade: "Cidade ou posto",
+};
+
+// Número de hexágono do mapa de Chult: 4 dígitos, coluna e linha (CCLL), como no livro.
+export function normalizarHex(s) {
+  const d = String(s ?? "").replace(/\D/g, "");
+  if (!d) return "";
+  return d.length <= 4 ? d.padStart(4, "0") : d.slice(0, 4);
+}
 
 export const ATITUDES = {
   aliado: { nome: "Aliado", cor: "#6fdc96" },

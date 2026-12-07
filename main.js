@@ -4,6 +4,7 @@ import {
   ID, META_CONFIG, ITEM_KEY, CH_MOSTRAR, CH_AVISO, CH_ABRIR, PENDENTE_KEY,
   TIPOS_DIARIO, ATITUDES, STATUS_NPC, STATUS_MISSAO, GRUPOS,
   esc, formatar, resumo, iniciais, corDoNome, quando, ms, sha256, lerConfig, normalizar, decifrarPacote,
+  TERRENOS, normalizarHex,
 } from "./util.js";
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -226,7 +227,7 @@ function trocarAba(tab) {
   st.tab = tab;
   st.filtro = "";
   $$(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
-  $("#busca").placeholder = { diario: "Buscar no diário...", npcs: "Buscar NPC...", missoes: "Buscar missão...", mestre: "Buscar no catálogo..." }[tab];
+  $("#busca").placeholder = { diario: "Buscar no diário...", npcs: "Buscar NPC...", mapa: "Buscar hexágono ou lugar...", missoes: "Buscar missão...", mestre: "Buscar no catálogo..." }[tab];
   montarFiltro();
   render();
   $("#lista").scrollTop = 0;
@@ -236,6 +237,7 @@ function montarFiltro() {
   const op = {
     diario: [["", "Tudo"], ...Object.entries(TIPOS_DIARIO).map(([k, v]) => [k, v.nome + "s"])],
     npcs: [["", "Todos"], ...GRUPOS.map((g) => [`g:${g}`, g]), ["a:aliado", "Aliados"], ["a:hostil", "Hostis"], ["s:morto", "Mortos"]],
+    mapa: [["", "Todos os terrenos"], ...Object.entries(TERRENOS)],
     missoes: [["", "Todas"], ...Object.entries(STATUS_MISSAO).map(([k, v]) => [k, v.nome])],
     mestre: [["", "Catálogo inteiro"], ["ocultos", "Só ocultos"], ["revelados", "Só revelados"], ...GRUPOS.map((g) => [`g:${g}`, g])],
   }[st.tab];
@@ -256,6 +258,7 @@ function render() {
   if (!st.conectado) { el.innerHTML = vazio(ICONE_LIVRO, "Conectando ao diário...", "Se demorar, toque no ponto no canto de cima."); return; }
   if (st.tab === "diario") renderDiario(el);
   else if (st.tab === "npcs") renderNpcs(el);
+  else if (st.tab === "mapa") renderMapa(el);
   else if (st.tab === "missoes") renderMissoes(el);
   else renderMestre(el);
 }
@@ -275,13 +278,84 @@ function renderDiario(el) {
     const t = TIPOS_DIARIO[d.tipo] || TIPOS_DIARIO.nota;
     const ed = d.editadoPor && d.editadoPor !== d.autor ? ` · editado por ${esc(d.editadoPor)}` : "";
     return `<button class="card ${d.fixado ? "fixado" : ""}" data-id="${d.id}">
-      <div class="linha">${chipCor(t.nome, t.cor)}${d.sessao ? `<span>Sessão ${esc(d.sessao)}</span>` : ""}${d.dia ? `<span>· Dia ${esc(d.dia)}</span>` : ""}${d.fixado ? "<span>· 📌</span>" : ""}</div>
+      <div class="linha">${chipCor(d.tipo === "hex" && d.hex ? `Hexágono ${d.hex}` : t.nome, t.cor)}${d.sessao ? `<span>Sessão ${esc(d.sessao)}</span>` : ""}${d.dia ? `<span>· Dia ${esc(d.dia)}</span>` : ""}${d.fixado ? "<span>· 📌</span>" : ""}</div>
       <h4>${esc(d.titulo || "Sem título")}</h4>
       <p class="res">${esc(resumo(d.texto, 220))}</p>
       <div class="meta">${esc(d.autor || "?")} · ${quando(d.criado)}${ed}</div>
     </button>`;
   }).join("");
   $$(".card", el).forEach((c) => c.addEventListener("click", () => abrirSheet({ tipo: "diario", id: c.dataset.id })));
+}
+
+// ---------- Mapa: registro de exploração por hexágono ----------
+function renderMapa(el) {
+  const itens = st.diario
+    .filter((d) => !d.apagado && d.tipo === "hex")
+    .filter((d) => !st.filtro || d.terreno === st.filtro)
+    .filter((d) => bate(d.hex, d.lugar, d.titulo, d.texto, TERRENOS[d.terreno]));
+  const hexes = new Set(st.diario.filter((d) => !d.apagado && d.tipo === "hex" && d.hex).map((d) => d.hex));
+  const topo = `<div class="painel"><h3>Exploração de Chult</h3><p>${hexes.size} ${hexes.size === 1 ? "hexágono registrado" : "hexágonos registrados"}. Cada hexágono tem 10 milhas; o número é o mesmo do mapa (coluna e linha, ex.: 3135).</p>${st.obr ? `<button class="btn mini" id="hexToken">📍 Registrar o hexágono do token selecionado</button>` : ""}</div>`;
+  if (!itens.length) {
+    el.innerHTML = topo + vazio(ICONE_BANDEIRA, st.busca || st.filtro ? "Nada encontrado" : "Nenhum hexágono registrado",
+      st.busca || st.filtro ? "Tente outra busca." : "Toque em + ao entrar num hexágono novo e anote o número e o que vocês encontraram.");
+  } else {
+    const grupos = new Map();
+    for (const d of itens) {
+      const k = d.hex || "????";
+      if (!grupos.has(k)) grupos.set(k, []);
+      grupos.get(k).push(d);
+    }
+    const chaves = [...grupos.keys()].sort();
+    el.innerHTML = topo + chaves.map((k) => {
+      const lista = grupos.get(k).sort((a, b) => (a.dia || 0) - (b.dia || 0) || ms(a.criado) - ms(b.criado));
+      const lugar = lista.find((x) => x.lugar)?.lugar;
+      const terreno = TERRENOS[lista.find((x) => x.terreno)?.terreno];
+      return `<div class="grupo-titulo">Hex ${esc(k)}${lugar ? ` · ${esc(lugar)}` : ""}</div>
+        ${lista.map((d) => `<button class="card" data-id="${d.id}">
+          <div class="linha">${terreno || d.terreno ? chipCor(TERRENOS[d.terreno] || terreno, "#6fcf9f") : ""}${d.dia ? `<span>Dia ${esc(d.dia)}</span>` : ""}${d.sessao ? `<span>· Sessão ${esc(d.sessao)}</span>` : ""}</div>
+          <h4>${esc(d.titulo || lugar || "Sem título")}</h4>
+          <p class="res">${esc(resumo(d.texto, 200))}</p>
+          <div class="meta">${esc(d.autor || "?")} · ${quando(d.criado)}</div>
+        </button>`).join("")}`;
+    }).join("");
+  }
+  $$(".card", el).forEach((c) => c.addEventListener("click", () => abrirSheet({ tipo: "diario", id: c.dataset.id })));
+  $("#hexToken", el)?.addEventListener("click", async () => {
+    const hex = await hexDoToken();
+    if (hex) abrirSheet({ tipo: "diario", id: null, editar: true, novoTipo: "hex", hex });
+  });
+}
+
+// Calcula o número do hexágono (CCLL) do token selecionado. A calibração com o mapa
+// fica nos metadados da sala (cfg.hexMapa); sem ela, pede para digitar.
+async function hexDoToken() {
+  if (!st.obr) return null;
+  const cal = st.cfg?.hexMapa;
+  if (!cal) { toast("A grade de hexágonos ainda não foi calibrada. Digite o número do mapa."); return null; }
+  const sel = await OBR.player.getSelection();
+  if (!sel?.length) { toast("Selecione um token no mapa primeiro."); return null; }
+  const [item] = await OBR.scene.items.getItems(sel.slice(0, 1));
+  const hex = hexDaPosicao(item.position, cal);
+  if (!hex) toast("Esse token está fora do mapa de Chult.");
+  return hex;
+}
+
+// Hexágonos de topo achatado em colunas; colunas ímpares descem meio hexágono (ou sobem, conforme cal.colunaImparDesce).
+// cal = { x0, y0, largura (distância entre centros de colunas), altura (entre centros de linhas), col0, lin0, colunaImparDesce }
+function hexDaPosicao(p, cal) {
+  const colF = (p.x - cal.x0) / cal.largura;
+  let melhor = null;
+  for (const c of [Math.floor(colF), Math.ceil(colF)]) {
+    const coluna = cal.col0 + c;
+    const desloca = ((coluna % 2) + 2) % 2 === 1 ? (cal.colunaImparDesce ? 0.5 : -0.5) : 0;
+    const l = Math.round((p.y - cal.y0) / cal.altura - desloca);
+    const cx = cal.x0 + c * cal.largura;
+    const cy = cal.y0 + (l + desloca) * cal.altura;
+    const dist = Math.hypot(p.x - cx, p.y - cy);
+    if (!melhor || dist < melhor.dist) melhor = { dist, coluna, linha: cal.lin0 + l };
+  }
+  if (!melhor || melhor.coluna < 0 || melhor.linha < 0 || melhor.coluna > 99 || melhor.linha > 99) return null;
+  return String(melhor.coluna).padStart(2, "0") + String(melhor.linha).padStart(2, "0");
 }
 
 function filtroNpc(n) {
@@ -543,6 +617,8 @@ async function novo() {
   const quem = st.eu.nome;
   if (st.tab === "diario") {
     abrirSheet({ tipo: "diario", id: null, editar: true });
+  } else if (st.tab === "mapa") {
+    abrirSheet({ tipo: "diario", id: null, editar: true, novoTipo: "hex" });
   } else if (st.tab === "missoes") {
     const id = await db.criar("missoes", { titulo: "Nova missão", status: "ativa", texto: "", origem: "", recompensa: "" }, quem);
     aviso(`${quem} anotou uma nova missão.`);
@@ -622,7 +698,8 @@ function sheetDiarioVer() {
   const t = TIPOS_DIARIO[d.tipo] || TIPOS_DIARIO.nota;
   setSheet(d.titulo || "Sem título",
     `<button class="btn mini" id="btnEditar">Editar</button>`,
-    `<div class="linha" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">${chipCor(t.nome, t.cor)}
+    `<div class="linha" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">${chipCor(d.tipo === "hex" && d.hex ? `Hexágono ${d.hex}` : t.nome, t.cor)}
+       ${d.terreno ? `<span class="chip">${esc(TERRENOS[d.terreno] || d.terreno)}</span>` : ""}${d.lugar ? `<span class="chip">${esc(d.lugar)}</span>` : ""}
        ${d.sessao ? `<span class="chip">Sessão ${esc(d.sessao)}</span>` : ""}${d.dia ? `<span class="chip">Dia ${esc(d.dia)} em Chult</span>` : ""}</div>
      <div class="leitura">${formatar(d.texto || "")}</div>
      <div class="acoes">
@@ -643,7 +720,7 @@ function sheetDiarioVer() {
 function sheetDiarioEditar() {
   const d = st.sheet.id ? st.diario.find((x) => x.id === st.sheet.id) : null;
   const ultimaSessao = Math.max(0, ...st.diario.filter((x) => !x.apagado).map((x) => Number(x.sessao) || 0));
-  const v = d || { tipo: "sessao", titulo: "", texto: "", sessao: ultimaSessao + 1, dia: st.cfg?.dia ?? 1 };
+  const v = d || { tipo: st.sheet.novoTipo || "sessao", titulo: "", texto: "", sessao: st.sheet.novoTipo === "hex" ? ultimaSessao || 1 : ultimaSessao + 1, dia: st.cfg?.dia ?? 1, hex: st.sheet.hex || "", terreno: "", lugar: "" };
   setSheet(d ? "Editar entrada" : "Nova entrada",
     `<button class="btn mini pri" id="btnSalvar">Salvar</button>`,
     `<div class="duas">
@@ -653,11 +730,25 @@ function sheetDiarioEditar() {
          <label class="campo"><span>Dia</span><input id="fDia" class="input" type="number" min="0" value="${esc(v.dia ?? "")}"></label>
        </div>
      </div>
+     <div id="camposHex" ${v.tipo === "hex" ? "" : "hidden"}>
+       <div class="duas">
+         <label class="campo"><span>Hexágono</span><input id="fHex" class="input" inputmode="numeric" maxlength="6" value="${esc(v.hex || "")}" placeholder="Ex.: 3135">
+           ${st.obr ? `<small class="dica"><a href="#" id="hexDoToken">Pegar do token selecionado</a></small>` : ""}</label>
+         <label class="campo"><span>Terreno</span><select id="fTerreno"><option value="">—</option>${Object.entries(TERRENOS).map(([k, t]) => `<option value="${k}" ${v.terreno === k ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+       </div>
+       <label class="campo"><span>Lugar (se tiver nome)</span><input id="fLugar" class="input" value="${esc(v.lugar || "")}" placeholder="Ex.: Ruínas de Mezro"></label>
+     </div>
      <label class="campo"><span>Título</span><input id="fTitulo" class="input" value="${esc(v.titulo)}" placeholder="Ex.: Chegada a Porto Nyanzaru" maxlength="200"></label>
      <label class="campo"><span>Texto</span><textarea id="fTexto" rows="14" placeholder="O que aconteceu?">${esc(v.texto)}</textarea>
        <small class="dica">Use **negrito**, *itálico*, ## subtítulo, - listas, > citação e [[Nome do NPC]] para criar um link para a ficha do NPC.</small></label>
      ${d ? `<p class="rodape">Editar salva uma cópia da versão anterior; o mestre pode desfazer.</p>` : ""}`);
-  setTimeout(() => (d ? $("#fTexto") : $("#fTitulo")).focus(), 50);
+  setTimeout(() => (d ? $("#fTexto") : v.tipo === "hex" && !v.hex ? $("#fHex") : $("#fTitulo")).focus(), 50);
+  $("#fTipo").addEventListener("change", (e) => ($("#camposHex").hidden = e.target.value !== "hex"));
+  $("#hexDoToken")?.addEventListener("click", async (e) => {
+    e.preventDefault();
+    const hex = await hexDoToken();
+    if (hex) $("#fHex").value = hex;
+  });
   $("#btnSalvar").onclick = async () => {
     const dados = {
       tipo: $("#fTipo").value,
@@ -666,6 +757,13 @@ function sheetDiarioEditar() {
       sessao: Number($("#fSessao").value) || null,
       dia: Number($("#fDia").value) || null,
     };
+    if (dados.tipo === "hex") {
+      dados.hex = normalizarHex($("#fHex").value);
+      dados.terreno = $("#fTerreno").value;
+      dados.lugar = $("#fLugar").value.trim();
+      if (!dados.hex) { toast("Informe o número do hexágono (ex.: 3135)."); return; }
+      if (!$("#fTitulo").value.trim()) dados.titulo = dados.lugar || `Hexágono ${dados.hex}`;
+    }
     $("#btnSalvar").disabled = true;
     try {
       if (d) {
@@ -674,7 +772,7 @@ function sheetDiarioEditar() {
         st.sheet.editar = false;
       } else {
         const id = await db.criar("diario", { ...dados, fixado: false }, st.eu.nome);
-        aviso(`${st.eu.nome} escreveu no diário: ${dados.titulo}`);
+        aviso(dados.tipo === "hex" ? `${st.eu.nome} registrou o hexágono ${dados.hex}: ${dados.titulo}` : `${st.eu.nome} escreveu no diário: ${dados.titulo}`);
         st.sheet = { tipo: "diario", id, editar: false };
       }
       toast("Salvo no diário.");
