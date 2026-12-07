@@ -355,6 +355,38 @@ async function hexDaPosicao(p, cal) {
   return String(coluna).padStart(2, "0") + String(linha).padStart(2, "0");
 }
 
+// Calibra pela imagem do mapa (sem token): refs = [{ hex, x, y }, { hex, x, y }] em pixels da imagem original,
+// dois hexágonos de colunas vizinhas. Usa a maior imagem da camada MAP da cena atual.
+async function calibrarPeloMapa(refs) {
+  const mapas = await OBR.scene.items.getItems((i) => i.layer === "MAP" && i.type === "IMAGE");
+  if (!mapas.length) return toast("Não achei a imagem do mapa nesta cena.");
+  const mapa = mapas.sort((a, b) => b.image.width * b.image.height - a.image.width * a.image.height)[0];
+  const dpiCena = await OBR.scene.grid.getDpi();
+  const f = (dpiCena / mapa.grid.dpi);
+  const mundo = (px, py) => ({
+    x: mapa.position.x + (px - mapa.grid.offset.x) * f * mapa.scale.x,
+    y: mapa.position.y + (py - mapa.grid.offset.y) * f * mapa.scale.y,
+  });
+  const [a, b] = refs;
+  const A = mundo(a.x, a.y);
+  const B = mundo(b.x, b.y);
+  const colA = Number(a.hex.slice(0, 2)), linA = Number(a.hex.slice(2));
+  const colB = Number(b.hex.slice(0, 2)), linB = Number(b.hex.slice(2));
+  const largura = (B.x - A.x) / (colB - colA);
+  // altura: diferença vertical descontado o meio hexágono da coluna vizinha
+  const altura = mapa.image.height ? (66.75 * f * mapa.scale.y) : dpiCena;
+  const meio = (B.y - A.y) / altura - (linB - linA); // ≈ +0,5 se a vizinha desce, −0,5 se sobe
+  const cal = { x0: A.x, y0: A.y, largura, altura, col0: colA, lin0: linA, vizinhaDesce: meio > 0 };
+  await salvarConfig({ hexMapa: cal });
+  // Confere com outro ponto conhecido usando a grade de verdade do Owlbear.
+  const conferido = await hexDaPosicao(B, cal);
+  toast(conferido === b.hex ? `Grade calibrada. Conferido: o ponto do ${b.hex} deu ${conferido}.` : `Calibrada, mas a conferência deu ${conferido} em vez de ${b.hex}.`);
+  return { cal, conferido };
+}
+
+// Centros de hexágonos impressos no mapa do mestre de Chult (imagem 4476x6000).
+const REF_CHULT = [{ hex: "4120", x: 2495, y: 1496 }, { hex: "4221", x: 2552.5, y: 1529.5 }];
+
 async function calibrarHex(numero) {
   const hex = normalizarHex(numero);
   if (hex.length !== 4) return toast("Digite o número de 4 dígitos do hexágono onde está o token (ex.: 4120).");
@@ -508,6 +540,8 @@ function renderMestre(el) {
   if (st.obr) {
     html += `<div class="painel"><h3>Grade de hexágonos</h3>
       <p>${st.cfg?.hexMapa ? `Calibrada no hexágono ${String(st.cfg.hexMapa.col0).padStart(2, "0")}${String(st.cfg.hexMapa.lin0).padStart(2, "0")}.` : "Ainda não calibrada."} Para o diário descobrir o número do hexágono pela posição de um token: na cena de Chult, ponha um token num hexágono conhecido (ex.: 4120, Porto Nyanzaru), selecione-o, digite o número e toque em Calibrar.</p>
+      <div class="acoes"><button class="btn mini pri" id="btnCalMapa">Calibrar pelo mapa de Chult (automático)</button></div>
+      <p>Ou, com um token num hexágono conhecido:</p>
       <div class="nota-nova"><input id="hexCal" class="input" inputmode="numeric" maxlength="4" placeholder="4120" value="4120"><button class="btn" id="btnCal">Calibrar</button><button class="btn" id="btnTesteHex">Testar</button></div></div>`;
   }
   html += `<div class="painel"><h3>Firebase</h3>
@@ -529,6 +563,7 @@ function renderMestre(el) {
   $("#importar", el)?.addEventListener("change", importar);
   $("#importarTumba", el)?.addEventListener("click", importarTumba);
   $("#trocarCfg", el)?.addEventListener("click", () => mostrarSetup(true));
+  $("#btnCalMapa", el)?.addEventListener("click", () => calibrarPeloMapa(REF_CHULT).catch((e) => { console.error(e); toast("Não consegui calibrar pelo mapa. Abra a cena de Chult."); }));
   $("#btnCal", el)?.addEventListener("click", () => calibrarHex($("#hexCal").value).catch((e) => { console.error(e); toast("Não consegui calibrar."); }));
   $("#btnTesteHex", el)?.addEventListener("click", async () => { const h = await hexDoToken(); if (h) toast(`O token selecionado está no hexágono ${h}.`); });
   $$("[data-abrir]", el).forEach((b) => b.addEventListener("click", () => abrirSheet({ tipo: "cat", id: b.dataset.abrir })));
