@@ -383,7 +383,7 @@ function renderMestre(el) {
       <h3>Catálogo de NPCs</h3>
       <p>${st.catalogo.length} NPCs, ${rev} revelados aos jogadores. Toque em <b>Revelar</b> quando o grupo conhecer alguém; o segredo continua só com você.</p>
       <div class="acoes">
-        ${st.catalogo.length < 20 ? `<button class="btn mini pri" id="importarTumba">Carregar os 61 NPCs da Tumba</button>` : ""}
+        <button class="btn mini pri" id="importarTumba">${st.catalogo.length ? "Buscar NPCs novos da Tumba" : "Carregar os NPCs da Tumba"}</button>
         <label class="btn mini">Importar JSON<input type="file" id="importar" accept=".json,application/json" hidden></label>
         <button class="btn mini" id="sairMestre">Sair do catálogo</button>
       </div>
@@ -482,7 +482,7 @@ async function importarTumba() {
     if (st.senhaDigitada) lista = await decifrarPacote(pacote, st.senhaDigitada).catch(() => null);
     if (!lista) {
       btn.disabled = false;
-      btn.textContent = "Carregar os 61 NPCs da Tumba";
+      btn.textContent = "Carregar os NPCs da Tumba";
       return pedirSenhaPacote(pacote);
     }
     await gravarPacote(lista);
@@ -513,9 +513,13 @@ function pedirSenhaPacote(pacote) {
   $("#senhaPacote").addEventListener("keydown", (e) => e.key === "Enter" && ir());
 }
 
+// Só grava os NPCs que ainda não estão no catálogo, para não desfazer edições do mestre.
 async function gravarPacote(lista) {
-  const n = await db.importarCatalogo(st.chave, lista.map((x, i) => ({ ...x, id: x.id || db.slug(x.nome), ordem: x.ordem ?? i })));
-  toast(`${n} NPCs carregados no catálogo. Revele conforme o grupo os encontrar.`);
+  const existentes = new Set(st.catalogo.map((n) => n.id));
+  const novos = lista.map((x, i) => ({ ...x, id: x.id || db.slug(x.nome), ordem: x.ordem ?? i })).filter((x) => !existentes.has(x.id));
+  if (!novos.length) return toast("O catálogo já tem todos os NPCs do pacote.");
+  const n = await db.importarCatalogo(st.chave, novos);
+  toast(n === 1 ? `${novos[0].nome} entrou no catálogo (oculto).` : `${n} NPCs carregados no catálogo. Revele conforme o grupo os encontrar.`);
 }
 
 async function importar(e) {
