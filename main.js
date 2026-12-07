@@ -3,7 +3,7 @@ import * as db from "./db.js";
 import {
   ID, META_CONFIG, ITEM_KEY, CH_MOSTRAR, CH_AVISO, CH_ABRIR, PENDENTE_KEY,
   TIPOS_DIARIO, ATITUDES, STATUS_NPC, STATUS_MISSAO, GRUPOS,
-  esc, formatar, resumo, iniciais, corDoNome, quando, ms, sha256, lerConfig, normalizar,
+  esc, formatar, resumo, iniciais, corDoNome, quando, ms, sha256, lerConfig, normalizar, decifrarPacote,
 } from "./util.js";
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -383,6 +383,7 @@ function renderMestre(el) {
       <h3>Catálogo de NPCs</h3>
       <p>${st.catalogo.length} NPCs, ${rev} revelados aos jogadores. Toque em <b>Revelar</b> quando o grupo conhecer alguém; o segredo continua só com você.</p>
       <div class="acoes">
+        ${st.catalogo.length < 20 ? `<button class="btn mini pri" id="importarTumba">Carregar os 61 NPCs da Tumba</button>` : ""}
         <label class="btn mini">Importar JSON<input type="file" id="importar" accept=".json,application/json" hidden></label>
         <button class="btn mini" id="sairMestre">Sair do catálogo</button>
       </div>
@@ -430,6 +431,7 @@ function renderMestre(el) {
     localStorage.removeItem(CHAVE_LS); st.chave = ""; st.catalogo = []; st.subCat?.(); render();
   });
   $("#importar", el)?.addEventListener("change", importar);
+  $("#importarTumba", el)?.addEventListener("click", importarTumba);
   $("#trocarCfg", el)?.addEventListener("click", () => mostrarSetup(true));
   $$("[data-abrir]", el).forEach((b) => b.addEventListener("click", () => abrirSheet({ tipo: "cat", id: b.dataset.abrir })));
   $$("[data-revelar]", el).forEach((b) => b.addEventListener("click", async () => {
@@ -462,9 +464,58 @@ async function entrarMestre() {
   const senha = $("#senha").value.trim();
   if (senha.length < 6) return toast("Use uma senha com pelo menos 6 caracteres.");
   st.chave = await sha256(`${st.cfg?.campanha || "tumba-da-aniquilacao"}::${senha}`);
+  st.senhaDigitada = senha;
   localStorage.setItem(CHAVE_LS, st.chave);
   ouvirCatalogo();
   render();
+}
+
+// Pacote de NPCs da Tumba: fica cifrado no repositório; abre com a senha do mestre
+// (ou com a senha do pacote, se o mestre escolheu outra).
+async function importarTumba() {
+  const btn = $("#importarTumba");
+  btn.disabled = true;
+  btn.textContent = "Carregando...";
+  try {
+    const pacote = await fetch(new URL("./npcs-tumba.cifrado.json", location.href)).then((r) => r.json());
+    let lista = null;
+    if (st.senhaDigitada) lista = await decifrarPacote(pacote, st.senhaDigitada).catch(() => null);
+    if (!lista) {
+      btn.disabled = false;
+      btn.textContent = "Carregar os 61 NPCs da Tumba";
+      return pedirSenhaPacote(pacote);
+    }
+    await gravarPacote(lista);
+  } catch (e) {
+    console.error(e);
+    toast("Não consegui carregar o pacote de NPCs.");
+    btn.disabled = false;
+  }
+}
+
+function pedirSenhaPacote(pacote) {
+  const el = $("#lista");
+  if ($("#senhaPacoteBox", el)) return;
+  const div = document.createElement("div");
+  div.className = "painel";
+  div.id = "senhaPacoteBox";
+  div.innerHTML = `<h3>Senha do pacote de NPCs</h3><p>O pacote está cifrado para os jogadores não lerem os segredos. Digite a senha do pacote.</p>
+    <div class="nota-nova"><input id="senhaPacote" class="input" type="password" autocomplete="off"><button class="btn pri" id="okPacote">Abrir</button></div>`;
+  el.prepend(div);
+  $("#senhaPacote").focus();
+  const ir = async () => {
+    const lista = await decifrarPacote(pacote, $("#senhaPacote").value.trim()).catch(() => null);
+    if (!lista) return toast("Senha do pacote incorreta.");
+    div.remove();
+    await gravarPacote(lista);
+  };
+  $("#okPacote").onclick = ir;
+  $("#senhaPacote").addEventListener("keydown", (e) => e.key === "Enter" && ir());
+}
+
+async function gravarPacote(lista) {
+  const n = await db.importarCatalogo(st.chave, lista.map((x, i) => ({ ...x, id: x.id || db.slug(x.nome), ordem: x.ordem ?? i })));
+  toast(`${n} NPCs carregados no catálogo. Revele conforme o grupo os encontrar.`);
 }
 
 async function importar(e) {

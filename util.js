@@ -138,3 +138,15 @@ export function lerConfig(texto) {
 export function normalizar(s) {
   return String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 }
+
+// Abre o pacote cifrado de NPCs (npcs-tumba.cifrado.json) com a senha.
+export async function decifrarPacote(pacote, senha) {
+  const b = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(senha), "PBKDF2", false, ["deriveKey"]);
+  const chave = await crypto.subtle.deriveKey(
+    { name: "PBKDF2", hash: "SHA-256", salt: b(pacote.salt), iterations: pacote.iter },
+    base, { name: "AES-GCM", length: 256 }, false, ["decrypt"],
+  );
+  const claro = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b(pacote.iv) }, chave, b(pacote.dados));
+  return JSON.parse(new TextDecoder().decode(claro));
+}
