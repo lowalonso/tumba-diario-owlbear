@@ -61,7 +61,9 @@ label.mini input { width: 48px; padding: 3px 4px; }
 .mapa.sem { background: radial-gradient(ellipse at 70% 60%, #3d6f88 0 30%, transparent 31%), linear-gradient(135deg, #4a5d3f, #8a7a55); }
 .mapa svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .mapa polyline { fill: none; stroke: #39e6f0; stroke-width: 3; vector-effect: non-scaling-stroke; stroke-linejoin: round; opacity: .55; }
-.mapa:not(.sem) polyline { opacity: 0; }
+.mapa:not(.sem) polyline:not(.seg) { opacity: 0; }
+.mapa polyline.seg { stroke: #ffe14d; stroke-width: 5; opacity: .85; stroke-dasharray: 6 4; animation: anda 1s linear infinite; }
+@keyframes anda { to { stroke-dashoffset: -10; } }
 .mapa .flag { position: absolute; transform: translate(-50%, -70%); font-size: 14px; }
 .mapa .cp { position: absolute; transform: translate(-50%, -50%); width: 16px; height: 16px; border-radius: 50%; background: #f5d33b; color: #241a08; font-size: 10px; font-weight: 800; display: grid; place-items: center; border: 1px solid #000a; }
 .mapa .cp.atual { box-shadow: 0 0 0 3px #fff, 0 0 12px #f5d33b; }
@@ -201,3 +203,30 @@ body.modo-telao { background: #11131c; }
 .feito { color: var(--faint); font-size: 11px; }
 .pvb { font-size: 10px; color: var(--jade); background: #0009; border-radius: 6px; padding: 0 4px; }
 .pvb.baixo { color: var(--bad); }
+.mapa .rotulo { position: absolute; transform: translate(-50%, -150%); font: 800 9px system-ui, sans-serif; letter-spacing: .5px; padding: 2px 6px; border-radius: 99px; color: #fff; z-index: 3; white-space: nowrap; box-shadow: 0 1px 4px #000a; }
+.mapa .rotulo.rot-largada { background: #23a55a; }
+.mapa .rotulo.rot-chegada { background: #c0392b; }
+.mapa.grande .rotulo { font-size: 12px; }
+.barra.vida { margin: 8px 0; height: 20px; }
+.barra.vida i { background: linear-gradient(90deg, #2e9e62, #6fcf9f); }
+.barra.vida.baixo i { background: linear-gradient(90deg, #d9534f, #e8a33a); }
+.barra.vida span { line-height: 20px; text-shadow: 0 1px 2px #000; }
+.apnj { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.apnj .ico { width: 22px; height: 22px; }
+.dado-tela { position: fixed; left: 50%; top: 45%; transform: translate(-50%, -50%) scale(.8); z-index: 50; background: #12141ef2; border: 2px solid var(--cor); border-radius: 18px; padding: 18px 28px; text-align: center; box-shadow: 0 12px 40px #000c; animation: entra .25s ease forwards; min-width: 320px; }
+@keyframes entra { to { transform: translate(-50%, -50%) scale(1); } }
+.dt-quem { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 18px; font-weight: 700; }
+.dt-d20 { position: relative; width: 120px; height: 120px; margin: 10px auto; }
+.dt-d20 svg { width: 100%; height: 100%; fill: var(--cor); stroke: #fff8; stroke-width: 2; animation: gira .7s ease-out; }
+@keyframes gira { from { transform: rotate(-540deg) scale(.6); } }
+.dt-d20 b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 44px; font-weight: 900; color: #fff; text-shadow: 0 2px 6px #000; }
+.dt-txt { font-size: 16px; font-weight: 700; min-height: 22px; }
+.dado-tela.pronto.ok .dt-txt { color: var(--jade); }
+.dado-tela.pronto.erro .dt-txt { color: var(--bad); }
+.ico.foto { background: radial-gradient(circle at 50% 45%, #f4ead2, #cdbb8f); overflow: hidden; border-color: var(--cor); }
+.ico.foto img { width: 130%; height: 130%; object-fit: contain; transform: rotate(90deg); }
+.ico.p { width: 22px; height: 22px; vertical-align: middle; }
+.esps { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+.esp { display: flex; align-items: center; gap: 6px; padding: 4px; border: 1px solid var(--border); border-radius: 8px; }
+.esp img, .esp .sem { width: 30px; height: 30px; object-fit: contain; border-radius: 50%; background: #f4ead2; flex: none; display: grid; place-items: center; color: #555; }
+.esp b { flex: 1; font-size: 12px; }

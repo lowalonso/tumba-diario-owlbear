@@ -1,10 +1,10 @@
 import OBR from "https://esm.sh/@owlbear-rodeo/sdk@3";
-import { ROTA, PONTOS, MAPA_PROP, K_MESA, kJog, CANAL_LOG, CANAL_TELAO, MODAL_ID, MAX_CORREDORES, TIPOS, MONTARIAS, TRECHOS, PREMIOS } from "./dados.js?v=1.0.3";
+import { ROTA, PONTOS, MAPA_PROP, K_MESA, kJog, CANAL_LOG, CANAL_TELAO, MODAL_ID, MAX_CORREDORES, TIPOS, MONTARIAS, TRECHOS, PREMIOS } from "./dados.js?v=1.0.5";
 import {
   d20, rolarDados, lerSala, runVazio, listaCorridas, corridaDef, montaria, calcular, chaveRun,
-  avaliar, rolagemAuto, textoRolagem, alvosPerto, chances, odd, oddTxt, resultadoApostas,
-} from "./logica.js?v=1.0.3";
-import { rolarTeste, lerFicha, rolarNotacao } from "./dados3d.js?v=1.0.3";
+  avaliar, rolagemAuto, ESPECIES, casarImagens, desvCombate, motivoDesv, textoRolagem, alvosPerto, chances, odd, oddTxt, resultadoApostas,
+} from "./logica.js?v=1.0.5";
+import { rolarTeste, lerFicha, rolarNotacao } from "./dados3d.js?v=1.0.5";
 
 const q = new URLSearchParams(location.search);
 const TELAO = q.has("telao");
@@ -50,7 +50,7 @@ async function salvarEu(fn) {
 const run = (mesa, id) => (mesa.runs[id] ||= runVazio());
 
 async function logar(entry) {
-  const e = { player: st.eu.nome, character: "", avatar: "", at: Date.now(), ...entry };
+  const e = { player: st.eu.nome, character: "", avatar: "", at: Date.now(), corrida: true, ...entry };
   try { await OBR.broadcast.sendMessage(CANAL_LOG, e, { destination: "ALL" }); } catch { /* sem sala */ }
 }
 
@@ -77,10 +77,10 @@ async function rolarMeu() {
   try {
     render();
     const ch = st.modo === 3 ? 1 : 0;
-    const pd = calc.combate && c.pv <= c.pvMax / 2 ? 1 : 0;
+    const pd = desvCombate(c, calc);
     const m = ch ? 0 : st.modo;
     const am = calc.run.aj?.[c.mid]?.[t]?.[1] || "";
-    const a = (m === 1 || ch ? 1 : 0) + (am === "v" ? 1 : 0), dz = (m === 2 ? 1 : 0) + (am === "d" ? 1 : 0) + pd;
+    const a = (m === 1 || ch ? 1 : 0) + (am === "v" ? 1 : 0), dz = (m === 2 ? 1 : 0) + (am === "d" ? 1 : 0) + (pd ? 1 : 0);
     const efetivo = a && dz ? 0 : a ? 1 : dz ? 2 : 0;
     const bonus = c.mod + (calc.run.aj?.[c.mid]?.[t]?.[0] || 0);
     const { d } = await rolarTeste(efetivo, bonus);
@@ -90,6 +90,7 @@ async function rolarMeu() {
     await logar({
       character: c.nomeCav, label: `🏁 ${c.mt.nome}, trecho ${t + 1}: Adestrar Animais`,
       detail: textoRolagem(r).replace(/ = \d+ vs/, " vs"), total: r.total, nat: r.dado === 20 ? 20 : r.dado === 1 ? 1 : undefined,
+      tela: { ico: c.mt.icone, img: c.mt.img, cor: c.mt.cor, quem: c.nomeCav, num: r.total, dado: r.dado, txt: textoRolagem(r), ok: r.res === "sucesso" ? 1 : 0 },
     });
     if (r.res === "louco") logar({ kind: "use", character: c.nomeCav, label: `perde o controle: ${c.mt.nome} enlouqueceu com o chicote e está fora da corrida!`, sub: "" });
     st.modo = 0;
@@ -237,12 +238,14 @@ async function atacar(de, alvo) {
       const r = run(mesa, id);
       (r.atkT ||= {})[de] = r.t;
       const mt = montaria(mesa, alvo);
+      if (acertou) (r.hit ||= {})[alvo] = r.t;
       if (acertou) r.pv[alvo] = pvFinal = Math.max(0, (r.pv[alvo] ?? mt.t.pv) - dano);
       r.ult = { de, alvo, nat, tot: atq.total, ca: B.mt.t.ca, ok: acertou ? (critico ? 2 : 1) : 0, dano, pv: pvFinal, max: B.pvMax, t: r.t, at: Date.now() };
     });
     const quem = A.nomeCav ? `${A.nomeCav} (${A.mt.nome})` : A.mt.nome;
-    logar({ kind: "resultado", res: acertou ? (critico ? "critico" : "acerto") : "erro", character: quem, label: `${A.mt.t.arma} em ${B.mt.nome}`,
-      sub: acertou ? `ataque ${atq.total} vs CA ${B.mt.t.ca} · ${danoTxt} · ${B.mt.nome} fica com ${pvFinal}/${B.pvMax} PV${pvFinal <= B.pvMax / 2 ? " (desvantagem nos testes)" : ""}` : `ataque ${atq.total} (${atq.txt}) vs CA ${B.mt.t.ca}`, total: acertou ? dano : atq.total });
+    logar({ tela: { ico: A.mt.icone, img: A.mt.img, cor: A.mt.cor, quem: `${A.mt.nome} ⚔ ${B.mt.nome}`, num: acertou ? dano : atq.total, dado: nat, txt: acertou ? `${atq.total} vs CA ${B.mt.t.ca}: ${critico ? "CRÍTICO" : "ACERTOU"}, −${dano} PV (${B.mt.nome}: ${pvFinal}/${B.pvMax})` : `${atq.total} vs CA ${B.mt.t.ca}: ERROU`, ok: acertou ? 1 : 0 },
+      kind: "resultado", res: acertou ? (critico ? "critico" : "acerto") : "erro", character: quem, label: `${A.mt.t.arma} em ${B.mt.nome}`,
+      sub: acertou ? `ataque ${atq.total} vs CA ${B.mt.t.ca} · ${danoTxt} · ${B.mt.nome} fica com ${pvFinal}/${B.pvMax} PV e rola com desvantagem no próximo trecho` : `ataque ${atq.total} (${atq.txt}) vs CA ${B.mt.t.ca}`, total: acertou ? dano : atq.total });
   } finally { st.ocupado = false; }
 }
 function cartaoAtaque(calc) {
@@ -253,7 +256,7 @@ function cartaoAtaque(calc) {
   const res = u.ok === 2 ? "CRÍTICO!" : u.ok ? "ACERTOU" : "ERROU";
   return `<section class="card ataque ${u.ok ? "ok" : "erro"}"><div class="atq-l">${icone(A.mt)} <b>${esc(A.mt.nome)}</b> <span>${esc(A.mt.t.arma)} em</span> ${icone(B.mt)} <b>${esc(B.mt.nome)}</b></div>
     <div class="atq-r"><span class="dado">🎲 ${u.nat}</span> <span>${sinal(A.mt.t.atk)} = <b>${u.tot}</b> vs CA ${u.ca}</span> <b class="veredito">${res}</b>${u.ok ? ` <span class="dano">−${u.dano} PV</span>` : ""}</div>
-    ${u.ok ? `<div class="barra"><i style="width:${Math.round((u.pv / u.max) * 100)}%"></i><span>${esc(B.mt.nome)}: ${u.pv}/${u.max} PV${u.pv <= u.max / 2 ? " · desvantagem nos testes" : ""}</span></div>` : ""}</section>`;
+    ${u.ok ? `<div class="barra"><i style="width:${Math.round((u.pv / u.max) * 100)}%"></i><span>${esc(B.mt.nome)}: ${u.pv}/${u.max} PV · desvantagem no próximo trecho</span></div>` : ""}</section>`;
 }
 async function alternarAtaques() {
   const id = verId();
@@ -321,7 +324,9 @@ async function apagarCorrida(id) {
 
 // ---------- tela ----------
 const verId = () => (st.verManual && st.ver ? st.ver : st.mesa?.ativa) || "quatro";
-const icone = (mt, extra = "") => `<span class="ico ${extra}" style="--cor:${mt.cor || "#888"}"><span class="emo">${mt.icone}</span></span>`;
+const icone = (mt, extra = "") => mt.img
+  ? `<span class="ico foto ${extra}" style="--cor:${mt.cor || "#888"}"><img src="${esc(mt.img)}" alt="" loading="lazy"></span>`
+  : `<span class="ico ${extra}" style="--cor:${mt.cor || "#888"}"><span class="emo">${mt.icone}</span></span>`;
 
 // ---------- mapa do percurso ----------
 const ROTA_XY = ROTA.map(([x, y]) => [x * MAPA_PROP, y]);
@@ -347,6 +352,12 @@ function posMapa(total, calc) {
 function mapa(calc, grande = false) {
   const url = st.mesa.mapa;
   const pts = ROTA.map(([x, y]) => `${(x * 100).toFixed(2)},${(y * 100).toFixed(2)}`).join(" ");
+  // trecho atual destacado na rota
+  let seg = "";
+  if (calc.run.est === "corre" && calc.n === 8) {
+    const anc = [0, ...PONTOS.slice(0, 7), ROTA.length - 1];
+    seg = ROTA.slice(anc[calc.run.t], anc[calc.run.t + 1] + 1).map(([x, y]) => `${(x * 100).toFixed(2)},${(y * 100).toFixed(2)}`).join(" ");
+  }
   const pontos = calc.n === 8 ? PONTOS.map((i, k) => `<span class="cp${calc.run.est === "corre" && calc.run.t === k ? " atual" : ""}" style="left:${ROTA[i][0] * 100}%;top:${ROTA[i][1] * 100}%" title="${esc(calc.nomes[k])}">${k + 1}</span>`).join("") : "";
   // espalha os ícones que caem quase no mesmo ponto (espiral em volta do ponto real)
   const postos = [];
@@ -365,11 +376,30 @@ function mapa(calc, grande = false) {
   }).join("");
   const [sx, sy] = ROTA[0], [fx, fy] = ROTA[ROTA.length - 1];
   return `<div class="mapa${url ? "" : " sem"}${grande ? " grande" : ""}" style="${url ? `background-image:url('${esc(url)}')` : ""}">
-    <svg viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="${pts}" /></svg>
-    <span class="flag" style="left:${sx * 100}%;top:${sy * 100}%" title="Largada">🟢</span><span class="flag" style="left:${fx * 100}%;top:${fy * 100}%" title="Chegada: a arena">🏁</span>
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="${pts}" />${seg ? `<polyline class="seg" points="${seg}" />` : ""}</svg>
+    <span class="rotulo rot-largada" style="left:${sx * 100}%;top:${sy * 100}%">LARGADA</span><span class="rotulo rot-chegada" style="left:${fx * 100}%;top:${fy * 100}%">🏁 CHEGADA</span>
     ${pontos}${quem}
     ${url ? "" : `<small class="semmapa">Porto Nyanzaru${st.eu.gm ? " · ponha a imagem do mapa na aba Corridas" : ""}</small>`}
   </div>`;
+}
+async function escolherImagens(esp) {
+  const imgs = await OBR.assets.downloadImages(!esp);
+  if (!imgs?.length) return;
+  const lista = imgs.map((i) => ({ nome: i.name || "", url: i.image?.url })).filter((i) => i.url);
+  const novo = esp ? { [esp]: lista[0].url } : casarImagens(lista);
+  const n = Object.keys(novo).length;
+  if (!n) { OBR.notification?.show?.("Corrida: não reconheci nenhum dinossauro pelo nome das imagens. Use o botão de cada espécie.", "WARNING"); return; }
+  await salvarMesa((mesa) => { mesa.imgs = { ...(mesa.imgs || {}), ...novo }; });
+  if (!esp) OBR.notification?.show?.(`Corrida: ${n} imagem(ns) de dinossauro aplicada(s).`, "SUCCESS");
+}
+function cartaoImagens() {
+  const imgs = st.mesa.imgs || {};
+  const linhas = Object.entries(ESPECIES).map(([k, e]) => `<div class="esp">${imgs[k] ? `<img src="${esc(imgs[k])}" alt="">` : `<span class="sem">?</span>`}<b>${e.nome}</b>
+    <button class="btn mini" data-acao="img-esp" data-e="${k}">${imgs[k] ? "Trocar" : "Escolher"}</button>${imgs[k] ? `<button class="btn mini" data-acao="img-tirar" data-e="${k}">✕</button>` : ""}</div>`).join("");
+  return `<section class="card"><h3>🦖 Imagens dos dinossauros</h3>
+    <p class="dica">Suba as imagens no Owlbear e escolha todas de uma vez: reconheço a espécie pelo nome do arquivo (Tyrannosaurus, Allosaurus, Triceratops, Deinonychus, Ankylosaurus, Stegosaurus…). Sem imagem, fica o emoji.</p>
+    <button class="btn" data-acao="img-todas">Escolher imagens do Owlbear</button>
+    <div class="esps">${linhas}</div></section>`;
 }
 async function escolherMapa() {
   const imgs = await OBR.assets.downloadImages(false);
@@ -388,7 +418,7 @@ function pista(calc, grande = false) {
     return `<div class="raia${fora ? " fora" : ""}${eu ? " eu" : ""}" style="--cor:${c.mt.cor}">
       <span class="rot">${esc(c.nomeCav)} · ${esc(c.mt.nome)}</span>
       <div class="corredor" style="left:${pct}%;transform:translateX(-${pct}%)" title="${esc(c.nomeCav)} com ${esc(c.mt.nome)}: ${c.total} pés">
-        ${icone(c.mt)}<b>${fora ? (c.motivo === "louco" ? "💥" : "✖") : c.total}</b>${calc.combate ? `<small class="pvb${c.pv <= c.pvMax / 2 ? " baixo" : ""}">❤ ${c.pv}</small>` : ""}${c.pos === 1 && !fora && c.total > 0 ? "<i>👑</i>" : ""}
+        ${icone(c.mt)}<b>${fora ? (c.motivo === "louco" ? "💥" : "✖") : c.total}</b>${calc.combate ? `<small class="pvb${c.pv <= c.pvMax / 2 ? " baixo" : ""}">❤ ${c.pv}${!fora && (desvCombate(c, calc) || (calc.run.est === "corre" && calc.run.hit?.[c.mid] === calc.run.t)) ? ' <span title="desvantagem no Adestrar Animais (atingido ou ferido)">🩸</span>' : ""}</small>` : ""}${c.pos === 1 && !fora && c.total > 0 ? "<i>👑</i>" : ""}
       </div></div>`;
   }).join("");
   return `<div class="pista${grande ? " grande" : ""}">
@@ -440,13 +470,22 @@ function painelApostas(calc) {
   return `<section class="card apostas"><h3>🎲 Apostas</h3>${form}${minhas ? `<ul class="minhas">${minhas}</ul>` : ""}${r.est === "fim" && meu ? `<p><b>${meu.recebe ? `Você recebe ${meu.recebe} PO` : "Não foi dessa vez."}</b></p>` : ""}</section>`;
 }
 
+function barraVida(c, calc) {
+  const pct = Math.round((c.pv / c.pvMax) * 100);
+  const meia = c.pv <= c.pvMax / 2, r = calc?.run;
+  const nota = meia ? " · ferido: desvantagem nos testes"
+    : r?.hit?.[c.mid] === r?.t && r?.est === "corre" ? " · atingido: desvantagem no próximo trecho"
+    : calc && desvCombate(c, calc) === 2 ? " · atingido: desvantagem neste trecho" : "";
+  return `<div class="barra vida${meia ? " baixo" : ""}"><i style="width:${pct}%"></i><span>❤ ${esc(c.mt.nome)}: ${c.pv}/${c.pvMax} PV · CA ${c.mt.t.ca}${nota}</span></div>`;
+}
+
 function blocoAtaque(c, calc) {
   if (!calc.combate || calc.run.est !== "corre" || c.foraEm != null) return "";
   const alvos = alvosPerto(calc, c);
   const t = c.mt.t;
   if (calc.run.atkT?.[c.mid] === calc.run.t) return `<p class="dica">⚔ Seu dinossauro já atacou neste trecho.</p>`;
   if (!alvos.length) return `<p class="dica">⚔ Nenhum dinossauro a até 15 pés para atacar.</p>`;
-  return `<div class="atk"><p class="atk-t">⚔ Atacar com ${esc(t.arma)} (${sinal(t.atk)} para acertar, ${t.dano} de dano). Escolha o alvo:</p>${alvos.map((o) => `<button class="btn alvo" data-acao="atacar" data-m="${c.mid}" data-alvo="${o.mid}" ${st.ocupado ? "disabled" : ""}>🎯 ${o.mt.icone} <b>${esc(o.mt.nome)}</b> <small>CA ${o.mt.t.ca} · ${o.pv}/${o.pvMax} PV</small></button>`).join("")}</div>`;
+  return `<div class="atk"><p class="atk-t">⚔ Atacar com ${esc(t.arma)} (${sinal(t.atk)} para acertar, ${t.dano} de dano). Escolha o alvo:</p>${alvos.map((o) => `<button class="btn alvo" data-acao="atacar" data-m="${c.mid}" data-alvo="${o.mid}" ${st.ocupado ? "disabled" : ""}>🎯 ${icone(o.mt, "p")} <b>${esc(o.mt.nome)}</b> <small>CA ${o.mt.t.ca} · ${o.pv}/${o.pvMax} PV</small></button>`).join("")}</div>`;
 }
 
 function cartaoMontaria(c, calc, { escolha = false } = {}) {
@@ -485,14 +524,15 @@ function painelJogador(calc, compacto = false) {
   else if (c.foraEm != null) acao = `<p class="aviso">${c.motivo === "louco" ? "Seu dinossauro enlouqueceu." : "Você está fora da corrida."}</p>`;
   else if (tr?.pendente) {
     const aj = tr.aj || [];
-    const extras = [aj[0] ? `${sinal(aj[0])} do mestre` : "", aj[1] === "v" ? "vantagem do mestre" : aj[1] === "d" ? "desvantagem do mestre" : "", calc.combate && c.pv <= c.pvMax / 2 ? "desvantagem: dinossauro ferido" : ""].filter(Boolean);
+    const extras = [aj[0] ? `${sinal(aj[0])} do mestre` : "", aj[1] === "v" ? "vantagem do mestre" : aj[1] === "d" ? "desvantagem do mestre" : "", motivoDesv(desvCombate(c, calc))].filter(Boolean);
     const modos = [["Normal", 0], ["Vantagem", 1], ["Desvantagem", 2], ["🪢 Chicote", 3]];
     acao = `<div class="modos">${modos.map(([nm, v]) => `<button class="chip${st.modo === v ? " on" : ""}" data-acao="modo" data-v="${v}">${nm}</button>`).join("")}</div>
       ${st.modo === 3 ? `<p class="dica">Chicote dá vantagem.${louco ? " <b>Cuidado:</b> se falhar por 5 ou mais, o dinossauro enlouquece e sai da corrida." : ""}</p>` : ""}
       ${extras.length ? `<p class="dica">${extras.join(" · ")}</p>` : ""}
       <button class="btn pri grande" data-acao="rolar" ${st.ocupado ? "disabled" : ""}>${st.ocupado ? "🎲 Rolando…" : "🎲 Rolar"} Adestrar Animais (${sinal(c.mod)}) · CD ${c.mt.t.cd}</button>`;
   } else acao = `<p class="res ${tr.res}">${textoRolagem(tr)}</p><p class="dica">Esperando os outros e o mestre passar para o próximo trecho.</p>`;
-  if (compacto) return `<section class="card eu"><div class="linha">${icone(c.mt)}<div class="info"><b>${esc(c.nomeCav)} · ${esc(c.mt.nome)}</b><small>${sinal(c.mod)} · CD ${c.mt.t.cd}${louco ? "*" : ""} · ${c.total} pés · ${c.pos || "—"}º</small></div></div>${acao}${blocoAtaque(c, calc)}</section>`;
+  const vida = calc.combate ? barraVida(c, calc) : "";
+  if (compacto) return `<section class="card eu"><div class="linha">${icone(c.mt)}<div class="info"><b>${esc(c.nomeCav)} · ${esc(c.mt.nome)}</b><small>${sinal(c.mod)} · CD ${c.mt.t.cd}${louco ? "*" : ""} · ${c.total} pés · ${c.pos || "—"}º</small></div></div>${vida}${acao}${blocoAtaque(c, calc)}</section>`;
   return `<section class="card eu">
     <div class="linha">${icone(c.mt, "g")}<div class="info"><b>${esc(c.mt.nome)}</b><small>${esc(c.mt.t.nome)} · desl. ${c.mt.t.d[0]}/${c.mt.t.d[1]} · CD ${c.mt.t.cd}${louco ? "*" : ""}${calc.combate ? ` · PV ${c.pv}/${c.pvMax}` : ""}</small></div>
       <div class="total"><b>${c.total}</b><small>pés · ${c.pos || "—"}º</small></div></div>
@@ -500,6 +540,7 @@ function painelJogador(calc, compacto = false) {
       <label>Cavaleiro <input data-campo="nome" value="${esc(eu.nome || st.eu.nome)}" maxlength="30"></label>
       <label title="Vem da sua ficha do DiceCloud. Sem proficiência? Use o seu modificador de Sabedoria.">Adestrar Animais${st.ficha?.mod != null ? " (da ficha)" : ""} <input data-campo="mod" type="number" value="${+eu.mod || 0}" min="-5" max="20"></label>
     </div>
+    ${vida}
     ${st.fichaMsg === "sem" ? `<p class="aviso">Não achei sua ficha do DiceCloud neste navegador. Carregue a ficha na extensão DiceCloud ou digite seu bônus de Adestrar Animais acima.</p>` : ""}
     ${acao}
     ${blocoAtaque(c, calc)}
@@ -527,13 +568,25 @@ function painelMestre(calc) {
     <div class="linhas">${linhas}</div></section>`;
 }
 
+/** Ataques dos dinossauros que não estão com jogadores: o mestre escolhe atacante e alvo num clique. */
+function ataquesPNJ(calc) {
+  if (!calc.combate || calc.run.est !== "corre") return "";
+  const linhas = calc.correndo.filter((c) => !c.pid && c.foraEm == null).map((c) => {
+    const alvos = alvosPerto(calc, c);
+    const ja = calc.run.atkT?.[c.mid] === calc.run.t;
+    return `<div class="apnj">${icone(c.mt)}<b>${esc(c.mt.nome)}</b><small>${esc(c.mt.t.arma)} ${sinal(c.mt.t.atk)}, ${c.mt.t.dano} · ❤ ${c.pv}/${c.pvMax}</small>
+      <div class="alvos">${ja ? `<span class="feito">já atacou neste trecho</span>` : alvos.length ? alvos.map((o) => `<button class="btn mini alvo" data-acao="atacar" data-m="${c.mid}" data-alvo="${o.mid}" ${st.ocupado ? "disabled" : ""}>🎯 ${esc(o.mt.nome)} <small>CA ${o.mt.t.ca} · ${o.pv} PV</small></button>`).join("") : `<span class="feito">ninguém a até 15 pés</span>`}</div></div>`;
+  }).join("");
+  return linhas ? `<section class="card"><h3>⚔ Ataques dos PNJs</h3>${linhas}</section>` : "";
+}
+
 function botoesTelao(calc) {
   const r = calc.run;
   if (r.est === "prep") return `<button class="btn pri grande" data-acao="largada">🏁 Largada!</button>`;
   if (r.est === "fim") return "";
   const ultimo = r.t >= calc.n - 1;
   const falta = calc.pendentes.map((c) => esc(c.nomeCav)).join(", ");
-  return `<button class="btn pri grande" data-acao="avancar">${ultimo ? "🏆 Encerrar corrida" : "Próximo trecho ▶"}</button>${falta ? `<p class="dica">Ainda não rolaram: ${falta} (o mestre rola por eles ao avançar).</p>` : ""}`;
+  return `<button class="btn pri grande" data-acao="avancar">${ultimo ? "🏆 Encerrar corrida" : "Próximo trecho ▶"}</button>${falta ? `<p class="dica">Ainda não rolaram: ${falta} (o mestre rola por eles ao avançar).</p>` : ""}${ataquesPNJ(calc)}`;
 }
 
 function linhaMestre(c, calc) {
@@ -593,7 +646,7 @@ function placar(calc) {
       <li>Sucesso: anda o número maior do deslocamento. Falha: o menor. Falha por 5 ou mais: não anda.</li>
       <li>Chicote dá vantagem. Nos dinossauros com *, se o teste com chicote falhar por 5 ou mais, o bicho enlouquece e sai da corrida.</li>
       <li>Depois do último trecho, vence quem andou mais. Prêmios: ${premios.map((p, i) => `${i + 1}º ${p} PO`).join(", ")}.</li>
-      ${calc.combate ? "<li>Prova livre: dinossauros a até 15 pés um do outro podem se atacar. Com metade dos PV ou menos, o cavaleiro rola com desvantagem.</li>" : ""}
+      ${calc.combate ? "<li>Prova livre: dinossauros a até 15 pés um do outro podem se atacar. Com metade dos PV ou menos, o cavaleiro rola com desvantagem. Quem leva um ataque que acerta rola com desvantagem no trecho seguinte (não acumula).</li>" : ""}
     </ul></details>`;
 }
 
@@ -629,6 +682,7 @@ function abaMestre() {
     <p class="dica">Suba a imagem do mapa com a rota (o de Porto Nyanzaru com as bandeiras) nos seus arquivos do Owlbear e escolha aqui. Os ícones dos dinossauros andam pela linha azul até a arena.</p>
     <div class="botoes"><button class="btn pri mini" data-acao="mapa">Escolher imagem do Owlbear</button>${mesa.mapa ? `<button class="btn mini perigo" data-acao="mapa-tirar">Tirar imagem</button>` : ""}</div>
     <label>ou cole um link <input data-campo="mapa" value="${esc(mesa.mapa || "")}" placeholder="https://…"></label></section>
+  ${cartaoImagens()}
   <p class="dica">Espaço usado na sala do Owlbear (todas as extensões): ${(tam / 1024).toFixed(1)} de 16 KB.</p>`;
 }
 
@@ -687,6 +741,9 @@ document.addEventListener("click", async (ev) => {
       case "telao": abrirTelao(false); break;
       case "atq": await alternarAtaques(); break;
       case "mapa": await escolherMapa(); break;
+      case "img-todas": await escolherImagens(); break;
+      case "img-esp": await escolherImagens(b.dataset.e); break;
+      case "img-tirar": { const e = b.dataset.e; await salvarMesa((mesa) => { if (mesa.imgs) delete mesa.imgs[e]; }); break; }
       case "mapa-tirar": await salvarMesa((mesa) => { delete mesa.mapa; }); break;
       case "apostar": await apostar($("#apM").value, Math.floor(+$("#apV").value || 0), oddsDe(calcular(st.mesa, st.jog, verId()))[$("#apM").value]); break;
       case "cancelar-aposta": await cancelarAposta(+b.dataset.i); break;
@@ -742,6 +799,21 @@ async function sincronizarFicha() {
   } catch (e) { console.warn("[Corrida] ficha", e); st.fichaMsg = "erro"; render(); }
 }
 
+// Rolagem em destaque por cima do telão (o Dice+ fica por baixo da tela cheia do Owlbear)
+let dadoTimer;
+function mostrarDado(t) {
+  let el = document.getElementById("dadoTela");
+  if (!el) { el = document.createElement("div"); el.id = "dadoTela"; document.body.appendChild(el); }
+  el.className = `dado-tela ${t.ok ? "ok" : "erro"}`;
+  el.style.setProperty("--cor", t.cor || "#888");
+  el.innerHTML = `<div class="dt-quem">${t.img ? `<span class="ico g foto" style="--cor:${esc(t.cor || "#888")}"><img src="${esc(t.img)}" alt=""></span>` : `<span class="ico g"><span class="emo">${t.ico || "🎲"}</span></span>`} ${esc(t.quem)}</div><div class="dt-d20"><svg viewBox="0 0 100 100"><polygon points="50,4 93,28 93,72 50,96 7,72 7,28"/></svg><b>?</b></div><div class="dt-txt"></div>`;
+  const b = el.querySelector("b");
+  let n = 0;
+  clearInterval(el._giro); clearTimeout(dadoTimer);
+  el._giro = setInterval(() => { b.textContent = 1 + Math.floor(Math.random() * 20); if (++n > 10) { clearInterval(el._giro); b.textContent = t.dado ?? t.num; el.querySelector(".dt-txt").textContent = t.txt; el.classList.add("pronto"); } }, 70);
+  dadoTimer = setTimeout(() => el.remove(), 5000);
+}
+
 function aplicar(meta) {
   st.meta = meta;
   const { mesa, jog } = lerSala(meta);
@@ -762,4 +834,5 @@ OBR.onReady(async () => {
   OBR.party.onChange(async (ps) => { st.festa = ps; aplicar(await OBR.room.getMetadata()); });
   aplicar(await OBR.room.getMetadata());
   OBR.room.onMetadataChange(aplicar);
+  if (TELAO) OBR.broadcast.onMessage(CANAL_LOG, (e) => { if (e.data?.tela) mostrarDado(e.data.tela); });
 });

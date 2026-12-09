@@ -1,5 +1,5 @@
 // Regras da corrida, sem Owlbear: dá para testar no Node.
-import { TIPOS, MONTARIAS, CORRIDAS, TRECHOS, K_MESA, ID } from "./dados.js?v=1.0.3";
+import { TIPOS, MONTARIAS, CORRIDAS, TRECHOS, K_MESA, ID } from "./dados.js?v=1.0.5";
 
 export const d20 = () => {
   const a = new Uint32Array(1);
@@ -31,8 +31,33 @@ export const montaria = (mesa, id) => {
   const m = mesa.montExtra?.[id] || MONTARIAS[id];
   if (!m) return null;
   const tipo = TIPOS[m.tipo] || TIPOS.outro;
-  return { id, ...m, t: tipo, icone: m.icone || tipo.icone };
+  const esp = especie(m);
+  return { id, ...m, t: tipo, icone: m.icone || tipo.icone, esp, img: mesa.imgs?.[id] || mesa.imgs?.[esp] || "" };
 };
+
+/** Espécies com imagem própria (a chave casa com o nome do arquivo escolhido no Owlbear). */
+export const ESPECIES = {
+  tiranossauro: { nome: "Tiranossauro", re: /tyranno|t-?rex|tiranos/i },
+  alossauro: { nome: "Alossauro", re: /allosaur|alossaur/i },
+  triceratopo: { nome: "Tricerátopo", re: /tricer/i },
+  deinonico: { nome: "Deinônico", re: /deinon|raptor/i },
+  hadrossauro: { nome: "Hadrossauro", re: /hadro|parasaur|iguanod|duck|pato/i },
+  dimetrodonte: { nome: "Dimetrodonte", re: /dimetro/i },
+  anquilossauro: { nome: "Anquilossauro", re: /ankylo|anquilo/i },
+  estegossauro: { nome: "Estegossauro", re: /stego|estego/i },
+};
+export function especie(m) {
+  if (m.esp) return m.esp;
+  const txt = `${m.nota || ""} ${m.nome || ""}`;
+  for (const k of ["anquilossauro", "estegossauro"]) if (ESPECIES[k].re.test(txt)) return k;
+  return m.tipo === "outro" ? "anquilossauro" : m.tipo;
+}
+/** Casa uma lista de imagens ({nome, url}) com as espécies pelo nome do arquivo. */
+export function casarImagens(imgs) {
+  const out = {};
+  for (const { nome, url } of imgs) for (const [k, e] of Object.entries(ESPECIES)) if (!out[k] && e.re.test(nome)) { out[k] = url; break; }
+  return out;
+}
 export const nomesTrechos = (def) => Array.from({ length: def.trechos || 8 }, (_, i) => def.nomesTrechos?.[i] || TRECHOS[i]?.nome || `Trecho ${i + 1}`);
 export const chaveRun = (defId, run) => `${defId}:${run.n}`;
 
@@ -128,8 +153,17 @@ export function rolagemAuto(c, calc, { npc = true } = {}) {
   const atras = lider && lider !== c && lider.total - c.total;
   let ch = 0;
   if (npc && atras > 0) ch = Math.random() < (c.mt.t.louco ? 0.15 : 0.3) ? 1 : 0;
-  const pd = calc.combate && c.pv <= c.pvMax / 2 ? 1 : 0;
-  return [d20(), d20(), 0, c.mod, ch, pd, Date.now()];
+  return [d20(), d20(), 0, c.mod, ch, desvCombate(c, calc), Date.now()];
+}
+
+/** Desvantagem de combate no trecho atual: 1 = metade dos PV ou menos, 2 = foi atingido no trecho anterior. Não acumula. */
+export function desvCombate(c, calc, t = calc.run.t) {
+  if (!calc.combate) return 0;
+  if (c.pv <= c.pvMax / 2) return 1;
+  return calc.run.hit?.[c.mid] === t - 1 ? 2 : 0;
+}
+export function motivoDesv(pd) {
+  return pd === 2 ? "desvantagem: atingido no trecho anterior" : pd ? "desvantagem: dinossauro ferido (metade dos PV)" : "";
 }
 
 export function textoRolagem(r) {
