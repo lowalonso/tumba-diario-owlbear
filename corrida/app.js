@@ -1,10 +1,10 @@
 import OBR from "https://esm.sh/@owlbear-rodeo/sdk@3";
-import { ROTA, PONTOS, MAPA_PROP, K_MESA, kJog, CANAL_LOG, CANAL_TELAO, MODAL_ID, MAX_CORREDORES, MAX_JOGADORES, IMG_COMMONS, TIPOS, MONTARIAS, TRECHOS, PREMIOS } from "./dados.js?v=1.0.14";
+import { ROTA, PONTOS, MAPA_PROP, K_MESA, kJog, CANAL_LOG, CANAL_TELAO, MODAL_ID, MAX_CORREDORES, MAX_JOGADORES, IMG_COMMONS, TIPOS, MONTARIAS, TRECHOS, PREMIOS } from "./dados.js?v=1.0.15";
 import {
   d20, rolarDados, lerSala, runVazio, listaCorridas, corridaDef, montaria, calcular, chaveRun,
   avaliar, rolagemAuto, atributos, vagasJogadores, ESPECIES, IMG_PADRAO, casarImagens, desvCombate, motivoDesv, textoRolagem, alvosPerto, chances, odd, oddTxt, resultadoApostas,
-} from "./logica.js?v=1.0.14";
-import { rolarTeste, lerFicha, rolarNotacao } from "./dados3d.js?v=1.0.14";
+} from "./logica.js?v=1.0.15";
+import { rolarTeste, lerFicha, rolarNotacao } from "./dados3d.js?v=1.0.15";
 
 const q = new URLSearchParams(location.search);
 const TELAO = q.has("telao");
@@ -57,6 +57,7 @@ async function logar(entry) {
 // ---------- ações dos jogadores ----------
 async function montar(mid) {
   const def = corridaDef(st.mesa, verId());
+  if (montaria(st.mesa, mid)?.cav) { OBR.notification?.show?.("Esse dinossauro já tem cavaleiro: escolha um sem cavaleiro.", "WARNING"); return; }
   if (!vagasJogadores(calcular(st.mesa, st.jog, def.id), st.eu.id).cabe) { OBR.notification?.show?.(`Esta prova já tem ${MAX_JOGADORES} jogadores.`, "WARNING"); return; }
   await salvarEu((eu) => { eu.esc[def.id] = [mid, Date.now()]; if (!eu.nome || eu.nome === "Jogador") eu.nome = st.eu.nome; });
   const mt = montaria(st.mesa, mid);
@@ -501,7 +502,8 @@ function cartaoMontaria(c, calc, { escolha = false, grande = false } = {}) {
   const meu = c.pid === st.eu.id;
   const dono = c.pid ? (meu ? "você" : esc(c.nomeCav)) : c.mt.cav ? `PNJ: ${esc(c.mt.cav)}` : "sem cavaleiro";
   const vagas = vagasJogadores(calc, st.eu.id);
-  const livre = escolha && !c.pid && calc.run.est === "prep" && !st.eu.gm;
+  const rival = !c.pid && !!c.mt.cav;
+  const livre = escolha && !c.pid && !rival && calc.run.est === "prep" && !st.eu.gm;
   const pode = livre && vagas.cabe;
   return `<div class="mont st${meu ? " minha" : ""}${c.mt.jess ? " jess" : ""}${grande ? " g" : ""}" style="--cor:${c.mt.cor}">
     <div class="st-img">${c.mt.img ? `<img src="${esc(c.mt.img)}" alt="">` : `<span class="emo">${c.mt.icone}</span>`}</div>
@@ -512,7 +514,7 @@ function cartaoMontaria(c, calc, { escolha = false, grande = false } = {}) {
       <div class="tags">${guiar(t)}${t.louco ? `<span class="tag dif" title="Com chicote, falhar por 5 ou mais faz o dinossauro enlouquecer">⚠ temperamental</span>` : ""}</div>
       ${c.mt.curio?.[0] ? `<p class="curio">🦴 <b>Fato:</b> ${esc(c.mt.curio[0])}</p>` : ""}${c.mt.curio?.[1] ? `<p class="curio lenda">✨ <b>Dizem em Chult:</b> ${esc(c.mt.curio[1])}</p>` : ""}
       </div>
-    ${pode ? `<button class="btn pri mini" data-acao="montar" data-m="${c.mid}">Montar</button>` : livre ? `<small class="lotado">3 jogadores já escolheram</small>` : ""}
+    ${pode ? `<button class="btn pri mini" data-acao="montar" data-m="${c.mid}">Montar</button>` : escolha && rival && calc.run.est === "prep" && !st.eu.gm ? `<small class="lotado">rival: já tem cavaleiro</small>` : livre ? `<small class="lotado">3 jogadores já escolheram</small>` : ""}
   </div>`;
 }
 

@@ -1,5 +1,5 @@
 // Regras da corrida, sem Owlbear: dá para testar no Node.
-import { TIPOS, MONTARIAS, CORRIDAS, TRECHOS, K_MESA, ID, ESPECIE_INFO, MAX_JOGADORES, IMG_COMMONS } from "./dados.js?v=1.0.14";
+import { TIPOS, MONTARIAS, CORRIDAS, TRECHOS, K_MESA, ID, ESPECIE_INFO, MAX_JOGADORES, IMG_COMMONS } from "./dados.js?v=1.0.15";
 
 export const d20 = () => {
   const a = new Uint32Array(1);
@@ -57,7 +57,7 @@ export function especie(m) {
 }
 // Imagens que já vêm com a extensão (pasta img/), por montaria ou por espécie.
 const IMG_EMBUTIDAS = new Set(["tiranossauro", "alossauro", "triceratopo", "deinonico", "hadrossauro", "dimetrodonte", "anquilossauro", "estegossauro", "zongo", "trovao", "marcadorsal", "esmaga", "pestinha", "honker", "escotilhas", "mandibula", "ubtao", "chifre", "rocha", "brasa", "tesouro", "grung", "casco", "suculenta", "placa", "banana", "bico", "sopro", "princesa", "garra", "faisca", "almumit"]);
-export const IMG_PADRAO = (k) => (IMG_EMBUTIDAS.has(k) ? new URL(`./img/${k}.png?v=1.0.14`, import.meta.url).href : "");
+export const IMG_PADRAO = (k) => (IMG_EMBUTIDAS.has(k) ? new URL(`./img/${k}.png?v=1.0.15`, import.meta.url).href : "");
 const norm = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 /** Casa uma lista de imagens ({nome, url}) pelo nome do arquivo: primeiro o nome de uma montaria, depois a espécie. */
 export function casarImagens(imgs, mesa = {}) {
@@ -93,12 +93,12 @@ export function avaliar(roll, aj, mt) {
 }
 
 /** Quem monta cada montaria: o mestre pode designar; senão, o primeiro jogador que escolheu. */
-export function donos(def, run, jog) {
+export function donos(def, run, jog, temCav = () => false) {
   const out = {};
   const pedidos = {};
   for (const [pid, j] of Object.entries(jog)) {
     const e = j.esc?.[def.id];
-    if (e && def.montarias.includes(e[0])) (pedidos[e[0]] ||= []).push([e[1] || 0, pid]);
+    if (e && def.montarias.includes(e[0]) && !temCav(e[0])) (pedidos[e[0]] ||= []).push([e[1] || 0, pid]);
   }
   const usados = new Set();
   for (const mid of def.montarias) {
@@ -119,7 +119,7 @@ export function calcular(mesa, jog, defId) {
   const run = mesa.runs?.[def.id] || runVazio();
   const rk = chaveRun(def.id, run);
   const n = def.trechos || 8;
-  const dono = donos(def, run, jog);
+  const dono = donos(def, run, jog, (mid) => !!montaria(mesa, mid)?.cav);
   const corredores = def.montarias.map((mid) => {
     const mt = montaria(mesa, mid);
     if (!mt) return null;
