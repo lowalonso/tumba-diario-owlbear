@@ -1,5 +1,5 @@
 // Regras da corrida, sem Owlbear: dá para testar no Node.
-import { TIPOS, MONTARIAS, CORRIDAS, TRECHOS, K_MESA, ID } from "./dados.js?v=1.0.7";
+import { TIPOS, MONTARIAS, CORRIDAS, TRECHOS, K_MESA, ID, ESPECIE_INFO, MAX_JOGADORES } from "./dados.js?v=1.0.8";
 
 export const d20 = () => {
   const a = new Uint32Array(1);
@@ -32,7 +32,8 @@ export const montaria = (mesa, id) => {
   if (!m) return null;
   const tipo = m.ficha ? { ...(TIPOS[m.tipo] || TIPOS.outro), ...m.ficha } : TIPOS[m.tipo] || TIPOS.outro;
   const esp = especie(m);
-  return { id, ...m, t: tipo, icone: m.icone || tipo.icone, esp, img: mesa.imgs?.[id] || mesa.imgs?.[esp] || IMG_PADRAO(id) || IMG_PADRAO(esp) || "" };
+  const info = ESPECIE_INFO[esp] || {};
+  return { id, ...m, t: tipo, icone: m.icone || tipo.icone, esp, patas: m.patas || info.patas || 4, curio: m.curio || info.curio || "", img: mesa.imgs?.[id] || mesa.imgs?.[esp] || IMG_PADRAO(id) || IMG_PADRAO(esp) || "" };
 };
 
 /** Espécies com imagem própria (a chave casa com o nome do arquivo escolhido no Owlbear). */
@@ -54,7 +55,7 @@ export function especie(m) {
 }
 // Imagens que já vêm com a extensão (pasta img/), por montaria ou por espécie.
 const IMG_EMBUTIDAS = new Set(["tiranossauro", "alossauro", "triceratopo", "deinonico", "hadrossauro", "dimetrodonte", "anquilossauro", "estegossauro", "zongo", "trovao", "marcadorsal", "esmaga", "pestinha"]);
-export const IMG_PADRAO = (k) => (IMG_EMBUTIDAS.has(k) ? new URL(`./img/${k}.png?v=1.0.7`, import.meta.url).href : "");
+export const IMG_PADRAO = (k) => (IMG_EMBUTIDAS.has(k) ? new URL(`./img/${k}.png?v=1.0.8`, import.meta.url).href : "");
 const norm = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 /** Casa uma lista de imagens ({nome, url}) pelo nome do arquivo: primeiro o nome de uma montaria, depois a espécie. */
 export function casarImagens(imgs, mesa = {}) {
@@ -230,4 +231,23 @@ export function resultadoApostas(calc, jog) {
     out.push({ pid, nome: j.nome || "Jogador", apostado, recebe, itens });
   }
   return out;
+}
+
+// ---------- cartões estilo Super Trunfo ----------
+const media = (dano) => { const m = /^(\d+)d(\d+)([+-]\d+)?$/.exec(String(dano).replace(/\s/g, "")); return m ? (+m[1] * (+m[2] + 1)) / 2 + +(m[3] || 0) : 0; };
+const brutos = (t) => ({ vel: (t.d[0] + t.d[1]) / 2, atk: t.atk + media(t.dano), def: t.pv * (1 + (t.ca - 12) * 0.1) });
+let faixas = null;
+/** Velocidade, ataque e defesa de 0 a 1, comparando com todos os dinossauros da extensão. */
+export function atributos(mt, mesa = {}) {
+  if (!faixas) {
+    const todos = Object.keys(MONTARIAS).map((id) => brutos(montaria({}, id).t));
+    faixas = Object.fromEntries(["vel", "atk", "def"].map((k) => [k, [Math.min(...todos.map((x) => x[k])), Math.max(...todos.map((x) => x[k]))]]));
+  }
+  const b = brutos(mt.t);
+  return Object.fromEntries(Object.entries(b).map(([k, v]) => { const [lo, hi] = faixas[k]; return [k, Math.max(0.08, Math.min(1, 0.15 + (0.85 * (v - lo)) / (hi - lo || 1)))]; }));
+}
+/** Quantos jogadores já estão nesta prova e se ainda cabe mais um. */
+export function vagasJogadores(calc, pid) {
+  const n = calc.corredores.filter((c) => c.pid && c.pid !== pid).length;
+  return { n, max: MAX_JOGADORES, cabe: n < MAX_JOGADORES };
 }

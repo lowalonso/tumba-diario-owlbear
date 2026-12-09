@@ -1,10 +1,10 @@
 import OBR from "https://esm.sh/@owlbear-rodeo/sdk@3";
-import { ROTA, PONTOS, MAPA_PROP, K_MESA, kJog, CANAL_LOG, CANAL_TELAO, MODAL_ID, MAX_CORREDORES, TIPOS, MONTARIAS, TRECHOS, PREMIOS } from "./dados.js?v=1.0.7";
+import { ROTA, PONTOS, MAPA_PROP, K_MESA, kJog, CANAL_LOG, CANAL_TELAO, MODAL_ID, MAX_CORREDORES, MAX_JOGADORES, TIPOS, MONTARIAS, TRECHOS, PREMIOS } from "./dados.js?v=1.0.8";
 import {
   d20, rolarDados, lerSala, runVazio, listaCorridas, corridaDef, montaria, calcular, chaveRun,
-  avaliar, rolagemAuto, ESPECIES, IMG_PADRAO, casarImagens, desvCombate, motivoDesv, textoRolagem, alvosPerto, chances, odd, oddTxt, resultadoApostas,
-} from "./logica.js?v=1.0.7";
-import { rolarTeste, lerFicha, rolarNotacao } from "./dados3d.js?v=1.0.7";
+  avaliar, rolagemAuto, atributos, vagasJogadores, ESPECIES, IMG_PADRAO, casarImagens, desvCombate, motivoDesv, textoRolagem, alvosPerto, chances, odd, oddTxt, resultadoApostas,
+} from "./logica.js?v=1.0.8";
+import { rolarTeste, lerFicha, rolarNotacao } from "./dados3d.js?v=1.0.8";
 
 const q = new URLSearchParams(location.search);
 const TELAO = q.has("telao");
@@ -57,6 +57,7 @@ async function logar(entry) {
 // ---------- ações dos jogadores ----------
 async function montar(mid) {
   const def = corridaDef(st.mesa, verId());
+  if (!vagasJogadores(calcular(st.mesa, st.jog, def.id), st.eu.id).cabe) { OBR.notification?.show?.(`Esta prova já tem ${MAX_JOGADORES} jogadores.`, "WARNING"); return; }
   await salvarEu((eu) => { eu.esc[def.id] = [mid, Date.now()]; if (!eu.nome || eu.nome === "Jogador") eu.nome = st.eu.nome; });
   const mt = montaria(st.mesa, mid);
   logar({ kind: "use", character: nomeMeu(), label: `monta ${mt.nome} na ${def.nome}`, sub: `${mt.t.nome} · CD ${mt.t.cd}` });
@@ -488,20 +489,41 @@ function blocoAtaque(c, calc) {
   return `<div class="atk"><p class="atk-t">⚔ Atacar com ${esc(t.arma)} (${sinal(t.atk)} para acertar, ${t.dano} de dano). Escolha o alvo:</p>${alvos.map((o) => `<button class="btn alvo" data-acao="atacar" data-m="${c.mid}" data-alvo="${o.mid}" ${st.ocupado ? "disabled" : ""}>🎯 ${icone(o.mt, "p")} <b>${esc(o.mt.nome)}</b> <small>CA ${o.mt.t.ca} · ${o.pv}/${o.pvMax} PV</small></button>`).join("")}</div>`;
 }
 
-function cartaoMontaria(c, calc, { escolha = false } = {}) {
+function barras(mt) {
+  const a = atributos(mt);
+  return `<div class="trunfo">${[["vel", "Velocidade"], ["atk", "Ataque"], ["def", "Defesa"]].map(([k, nm]) => `<div class="tb"><span>${nm}</span><i><b class="tb-${k}" style="width:${Math.round(a[k] * 100)}%"></b></i></div>`).join("")}</div>`;
+}
+function guiar(t) {
+  return t.cd >= 15 ? `<span class="tag dif">difícil de guiar</span>` : t.cd <= 10 ? `<span class="tag fac">fácil de guiar</span>` : `<span class="tag">guia normal</span>`;
+}
+function cartaoMontaria(c, calc, { escolha = false, grande = false } = {}) {
   const t = c.mt.t;
   const meu = c.pid === st.eu.id;
   const dono = c.pid ? (meu ? "você" : esc(c.nomeCav)) : c.mt.cav ? `PNJ: ${esc(c.mt.cav)}` : "sem cavaleiro";
-  const pode = escolha && !c.pid && (calc.run.est === "prep" || st.eu.gm) && !st.eu.gm;
-  return `<div class="mont${meu ? " minha" : ""}${c.mt.jess ? " jess" : ""}" style="--cor:${c.mt.cor}">
-    ${icone(c.mt, "g")}
+  const vagas = vagasJogadores(calc, st.eu.id);
+  const livre = escolha && !c.pid && calc.run.est === "prep" && !st.eu.gm;
+  const pode = livre && vagas.cabe;
+  return `<div class="mont st${meu ? " minha" : ""}${c.mt.jess ? " jess" : ""}${grande ? " g" : ""}" style="--cor:${c.mt.cor}">
+    <div class="st-img">${c.mt.img ? `<img src="${esc(c.mt.img)}" alt="">` : `<span class="emo">${c.mt.icone}</span>`}</div>
     <div class="info"><b>${esc(c.mt.nome)}</b>${c.mt.jess ? ` <span class="selo">Jessamine</span>` : ""}
-      <small>${esc(t.nome)} · desl. ${t.d[0]}/${t.d[1]} · CD ${t.cd}${t.louco ? "*" : ""}</small>
-      <small class="quem">${dono}</small>${ficha(c)}</div>
-    ${pode ? `<button class="btn pri mini" data-acao="montar" data-m="${c.mid}">Montar</button>` : ""}
+      <small>${esc(ESPECIES[c.mt.esp]?.nome || t.nome)} · ${c.mt.patas} patas</small>
+      <small class="quem">${dono}</small>
+      ${barras(c.mt)}
+      <div class="tags">${guiar(t)}${t.louco ? `<span class="tag dif" title="Com chicote, falhar por 5 ou mais faz o dinossauro enlouquecer">⚠ temperamental</span>` : ""}</div>
+      ${c.mt.curio ? `<p class="curio">💡 ${esc(c.mt.curio)}</p>` : ""}
+      ${c.mt.nota ? `<p class="nota">${esc(c.mt.nota)}</p>` : ""}</div>
+    ${pode ? `<button class="btn pri mini" data-acao="montar" data-m="${c.mid}">Montar</button>` : livre ? `<small class="lotado">3 jogadores já escolheram</small>` : ""}
   </div>`;
 }
 
+const ordemEscolha = (calc) => [...calc.corredores].sort((a, b) => (b.mt.jess ? 1 : 0) - (a.mt.jess ? 1 : 0) || (!a.mt.cav && !a.pid ? 0 : 1) - (!b.mt.cav && !b.pid ? 0 : 1));
+function telaEscolha(calc) {
+  const eu = calc.corredores.find((x) => x.pid === st.eu.id);
+  const vagas = vagasJogadores(calc, null);
+  const msg = st.eu.gm ? `Jogadores escolhidos: ${vagas.n} de ${MAX_JOGADORES}.` : eu ? `Você vai correr com <b>${esc(eu.mt.nome)}</b>. <button class="btn mini" data-acao="desmontar">Trocar</button>` : vagasJogadores(calc, st.eu.id).cabe ? "Escolha sua montaria. Nos dinossauros com piloto PNJ, você toma o lugar dele." : `Esta prova já tem ${MAX_JOGADORES} jogadores.`;
+  const pat = calc.def.patas ? `Só dinossauros de ${calc.def.patas} patas.` : "Vale qualquer dinossauro.";
+  return `<p class="narra-t">🦖 ${pat} ${msg}</p><div class="monts grade">${ordemEscolha(calc).map((x) => cartaoMontaria(x, calc, { escolha: true, grande: true })).join("")}</div>${st.eu.gm ? botoesTelao(calc) : ""}`;
+}
 function painelJogador(calc, compacto = false) {
   if (st.eu.gm) return "";
   const c = calc.corredores.find((x) => x.pid === st.eu.id);
@@ -509,10 +531,12 @@ function painelJogador(calc, compacto = false) {
   const eu = st.jog[st.eu.id] || {};
   const pedido = eu.esc?.[calc.def.id]?.[0];
   if (!c) {
-    const lista = [...calc.corredores].sort((a, b) => (b.mt.jess ? 1 : 0) - (a.mt.jess ? 1 : 0));
+    const lista = ordemEscolha(calc);
     return `<section class="card"><h3>Escolha sua montaria</h3>
       ${pedido ? `<p class="aviso">Alguém montou ${esc(montaria(st.mesa, pedido)?.nome)} antes de você. Escolha outra.</p>` : ""}
       ${calc.run.est !== "prep" ? `<p class="aviso">A corrida já começou. Peça ao mestre para te colocar numa montaria.</p>` : `<p class="dica">Os dinossauros da Jessamine estão sem piloto. Nos outros, você toma o lugar do piloto PNJ.</p>`}
+      ${vagasJogadores(calc, st.eu.id).cabe ? "" : `<p class="aviso">Esta prova já tem ${MAX_JOGADORES} jogadores. Peça ao mestre se quiser entrar.</p>`}
+      <button class="btn" data-acao="telao">📺 Escolher em tela cheia</button>
       <div class="monts">${lista.map((x) => cartaoMontaria(x, calc, { escolha: true })).join("")}</div></section>`;
   }
   const t = calc.run.t;
@@ -695,7 +719,7 @@ function render() {
   const calc = calcular(st.mesa, st.jog, id);
   if (TELAO) {
     $("#app").innerHTML = `<div class="telao"><header><h1>🏁 ${esc(calc.def.nome)}</h1><div>${statusLinha(calc)}</div><button class="btn mini" data-acao="fechar">Fechar</button></header>
-      ${calc.run.est === "corre" && TRECHOS[calc.run.t] ? `<p class="narra-t">📣 <b>${esc(TRECHOS[calc.run.t].nome)}:</b> ${esc(TRECHOS[calc.run.t].leia)}</p>` : ""}<div class="lado">${mapa(calc, true)}<div>${cartaoAtaque(calc)}${pista(calc, true)}${st.eu.gm ? botoesTelao(calc) : painelJogador(calc, true)}</div></div>
+      ${calc.run.est === "prep" ? telaEscolha(calc) : `${calc.run.est === "corre" && TRECHOS[calc.run.t] ? `<p class="narra-t">📣 <b>${esc(TRECHOS[calc.run.t].nome)}:</b> ${esc(TRECHOS[calc.run.t].leia)}</p>` : ""}<div class="lado">${mapa(calc, true)}<div>${cartaoAtaque(calc)}${pista(calc, true)}${st.eu.gm ? botoesTelao(calc) : painelJogador(calc, true)}</div></div>`}
       <div class="top">${calc.ordem.slice(0, 12).map((c) => `<span style="--cor:${c.mt.cor}">${c.foraEm != null ? "✖" : `${c.pos}º`} ${icone(c.mt)} ${esc(c.nomeCav)} <b>${c.total}</b></span>`).join("")}</div></div>`;
     return;
   }

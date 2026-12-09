@@ -8,6 +8,19 @@ export const CANAL_LOG = "dicecloud-roller/roll"; // mesmo Log da mesa da extens
 export const CANAL_TELAO = `${ID}/telao`;
 export const MODAL_ID = `${ID}/modal`;
 export const MAX_CORREDORES = 12;
+export const MAX_JOGADORES = 3; // jogadores por prova, além dos PNJs
+
+// Por espécie: quantas patas usa para correr e uma curiosidade para a tela de escolha.
+export const ESPECIE_INFO = {
+  tiranossauro: { patas: 2, curio: "Tinha uma das mordidas mais fortes de qualquer animal terrestre: esmagava ossos." },
+  alossauro: { patas: 2, curio: "Viveu uns 80 milhões de anos antes do tiranossauro e tinha cristas de osso acima dos olhos." },
+  deinonico: { patas: 2, curio: "A garra em forma de foice do pé inspirou os \"velociraptors\" dos filmes." },
+  hadrossauro: { patas: 2, curio: "O \"bico de pato\" escondia centenas de dentes que se renovavam a vida toda." },
+  triceratopo: { patas: 4, curio: "O crânio passava de 2 metros, um dos maiores de qualquer animal terrestre." },
+  anquilossauro: { patas: 4, curio: "Era coberto de placas de osso, e a cauda terminava numa clava capaz de quebrar ossos." },
+  estegossauro: { patas: 4, curio: "Tinha o cérebro do tamanho de uma noz; as placas das costas ajudavam a regular o calor." },
+  dimetrodonte: { patas: 4, curio: "Nem é dinossauro: viveu mais de 40 milhões de anos antes deles e é parente distante dos mamíferos." },
+};
 
 // d: deslocamento [falha, sucesso]; louco: o * da tabela (chicote que falha por 5+ enlouquece o bicho)
 export const TIPOS = {
@@ -31,6 +44,7 @@ export const MONTARIAS = {
   casco: { nome: "Casco de Ferro", tipo: "outro", icone: "🐢", cav: "", mod: 0, estabulo: true, cor: "#8a8f99", nota: "Anquilossauro teimoso do estábulo." },
   chifre: { nome: "Chifre Rubro", tipo: "triceratopo", cav: "", mod: 0, estabulo: true, cor: "#b8433a", nota: "Tricerátopo jovem do estábulo." },
   brasa: { nome: "Brasa Lenta", tipo: "dimetrodonte", cav: "", mod: 0, estabulo: true, cor: "#d4793a", nota: "Dimetrodonte do estábulo. Fácil de guiar, lento." },
+  placa: { nome: "Placa Velha", tipo: "outro", esp: "estegossauro", icone: "🦕", cav: "", mod: 0, estabulo: true, cor: "#6f9a5a", nota: "Estegossauro calmo do estábulo. Lento, mas ninguém passa por cima." },
   // ---- Duas patas ----
   esmaga: { nome: "Esmaga Ossos", tipo: "alossauro", cav: "", mod: 0, jess: true, cor: "#d9534f", nota: "Jovem e mal-humorado." },
   banana: { ficha: { cd: 10, atk: 3, dano: "1d10+1", ca: 11, pv: 19 }, nome: "Doce de Banana", tipo: "hadrossauro", cav: "Tiryk, filho de Ekene-Afa", mod: 5, cor: "#e8d44d", nota: "O favorito." },
@@ -89,7 +103,7 @@ export const PONTOS = [4, 9, 18, 23, 30, 35, 42, 48]; // índice na ROTA de cada
 export const PREMIOS = [250, 100, 50];
 
 export const CORRIDAS = [
-  { id: "quatro", nome: "1ª prova: quatro patas", livre: false, montarias: ["trovao", "tesouro", "zongo", "ubtao", "grung", "casco", "chifre", "brasa"], trechos: 8, premios: PREMIOS, desc: "Só quadrúpedes." },
-  { id: "duas", nome: "2ª prova: duas patas", livre: false, montarias: ["esmaga", "banana", "princesa", "pestinha", "bico", "garra", "mandibula"], trechos: 8, premios: PREMIOS, desc: "Só bípedes." },
-  { id: "livre", nome: "3ª prova: livre", livre: true, montarias: ["honker", "escotilhas", "suculenta", "marcadorsal", "rocha", "sopro", "faisca"], trechos: 8, premios: PREMIOS, desc: "Vale tudo: os dinossauros podem se atacar." },
+  { id: "quatro", nome: "1ª prova: quatro patas", livre: false, patas: 4, montarias: ["trovao", "tesouro", "zongo", "ubtao", "grung", "casco", "chifre", "brasa", "placa"], trechos: 8, premios: PREMIOS, desc: "Só quadrúpedes." },
+  { id: "duas", nome: "2ª prova: duas patas", livre: false, patas: 2, montarias: ["esmaga", "banana", "princesa", "pestinha", "bico", "garra", "mandibula"], trechos: 8, premios: PREMIOS, desc: "Só bípedes." },
+  { id: "livre", nome: "3ª prova: livre", livre: true, montarias: ["honker", "escotilhas", "suculenta", "marcadorsal", "rocha", "sopro", "faisca", "casco", "chifre", "brasa", "placa", "bico", "garra", "mandibula"], trechos: 8, premios: PREMIOS, desc: "Vale tudo: os dinossauros podem se atacar." },
 ];
