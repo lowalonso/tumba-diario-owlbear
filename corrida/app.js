@@ -1,10 +1,10 @@
 import OBR from "https://esm.sh/@owlbear-rodeo/sdk@3";
-import { ROTA, PONTOS, MAPA_PROP, K_MESA, kJog, CANAL_LOG, CANAL_TELAO, MODAL_ID, MAX_CORREDORES, MAX_JOGADORES, IMG_COMMONS, TIPOS, MONTARIAS, TRECHOS, PREMIOS } from "./dados.js?v=1.0.21";
+import { ROTA, PONTOS, MAPA_PROP, K_MESA, kJog, CANAL_LOG, CANAL_TELAO, MODAL_ID, MAX_CORREDORES, MAX_JOGADORES, IMG_COMMONS, TIPOS, MONTARIAS, TRECHOS, PREMIOS } from "./dados.js?v=1.0.22";
 import {
   d20, rolarDados, lerSala, runVazio, listaCorridas, corridaDef, montaria, calcular, chaveRun,
   avaliar, rolagemAuto, atributos, vagasJogadores, ESPECIES, IMG_PADRAO, casarImagens, desvCombate, motivoDesv, textoRolagem, alvosPerto, chances, odd, oddTxt, resultadoApostas,
-} from "./logica.js?v=1.0.21";
-import { rolarTeste, lerFicha, rolarNotacao } from "./dados3d.js?v=1.0.21";
+} from "./logica.js?v=1.0.22";
+import { rolarTeste, lerFicha, rolarNotacao } from "./dados3d.js?v=1.0.22";
 
 const q = new URLSearchParams(location.search);
 const TELAO = q.has("telao");
@@ -112,11 +112,11 @@ async function rolarMeu() {
 // ---------- iniciativa e turnos ----------
 const BONUS_INI_PNJ = 1;
 const bonusIni = (c) => (c.pid ? +st.jog[c.pid]?.iniB || 0 : (c.mt.ini ?? BONUS_INI_PNJ));
-function rolarIniPNJs(mesa, id) {
+function rolarIniTodos(mesa, id) {
   const calc = calcular(mesa, st.jog, id);
   const r = run(mesa, id);
   r.ini ||= {};
-  for (const c of calc.correndo) if (!c.pid && !c.ini) r.ini[c.mid] = [d20(), bonusIni(c), Date.now()];
+  for (const c of calc.correndo) if (c.foraEm == null) r.ini[c.mid] = [d20(), bonusIni(c), Date.now()];
 }
 async function rolarIniMeu() {
   if (st.ocupado) return;
@@ -192,9 +192,10 @@ function rolarFaltantes(mesa, id) {
 
 async function largada() {
   const id = verId();
-  await salvarMesa((mesa) => { const r = run(mesa, id); r.est = "corre"; r.t = 0; r.fase = "ini"; r.ini = {}; mesa.ativa = id; rolarIniPNJs(mesa, id); });
-  const def = corridaDef(st.mesa, id);
-  logar({ kind: "use", character: "🏁 Corrida", label: `— ${def.nome}: todos alinhados na largada!`, sub: "Rolem iniciativa (d20 + Destreza do cavaleiro). Ela define a ordem dos turnos em cada trecho." });
+  // iniciativa de todos (jogadores e PNJs) rolada na hora: d20 + bônus de iniciativa do cavaleiro
+  await salvarMesa((mesa) => { const r = run(mesa, id); r.est = "corre"; r.t = 0; delete r.fase; r.ini = {}; mesa.ativa = id; rolarIniTodos(mesa, id); });
+  const calc = calcular(lerSala(await OBR.room.getMetadata()).mesa, st.jog, id);
+  logar({ kind: "use", character: "🏁 Corrida", label: `— LARGADA! ${calc.def.nome}`, sub: `Iniciativa: ${calc.ordemIni.map((c, i) => `${i + 1}. ${c.nomeCav || c.mt.nome} ${c.ini ? `${c.ini.total} (d20 ${c.ini.d} ${sinal(c.ini.b)})` : "—"}`).join(" · ")}` });
   abrirTelao(true);
 }
 
