@@ -1,10 +1,10 @@
 import OBR from "https://esm.sh/@owlbear-rodeo/sdk@3";
-import { ROTA, PONTOS, MAPA_PROP, K_MESA, kJog, CANAL_LOG, CANAL_TELAO, MODAL_ID, MAX_CORREDORES, MAX_JOGADORES, TIPOS, MONTARIAS, TRECHOS, PREMIOS } from "./dados.js?v=1.0.9";
+import { ROTA, PONTOS, MAPA_PROP, K_MESA, kJog, CANAL_LOG, CANAL_TELAO, MODAL_ID, MAX_CORREDORES, MAX_JOGADORES, IMG_COMMONS, TIPOS, MONTARIAS, TRECHOS, PREMIOS } from "./dados.js?v=1.0.10";
 import {
   d20, rolarDados, lerSala, runVazio, listaCorridas, corridaDef, montaria, calcular, chaveRun,
   avaliar, rolagemAuto, atributos, vagasJogadores, ESPECIES, IMG_PADRAO, casarImagens, desvCombate, motivoDesv, textoRolagem, alvosPerto, chances, odd, oddTxt, resultadoApostas,
-} from "./logica.js?v=1.0.9";
-import { rolarTeste, lerFicha, rolarNotacao } from "./dados3d.js?v=1.0.9";
+} from "./logica.js?v=1.0.10";
+import { rolarTeste, lerFicha, rolarNotacao } from "./dados3d.js?v=1.0.10";
 
 const q = new URLSearchParams(location.search);
 const TELAO = q.has("telao");
@@ -665,6 +665,7 @@ function placar(calc) {
   return `${podio}<div class="tabela"><table><thead><tr><th>#</th><th>Corredor</th>${cab}<th>Total</th></tr></thead><tbody>${linhas}</tbody></table></div>
     <p class="dica legenda"><span class="sucesso">sucesso</span> <span class="falha">falha</span> <span class="falha5">falha por 5+</span> · 🪢 chicote · passe o mouse num número para ver a rolagem.</p>
     <section class="card"><h3>Fichas dos dinossauros</h3>${calc.correndo.map((c) => `<div class="lf" style="--cor:${c.mt.cor}">${icone(c.mt)}<div class="info"><b>${esc(c.mt.nome)}</b> <small>${esc(c.mt.t.nome)} · ${esc(c.nomeCav)}</small>${ficha(c)}</div></div>`).join("")}</section>
+    <details class="regras"><summary>Créditos das imagens</summary><ul>${Object.entries(IMG_COMMONS).map(([mid, i]) => `<li>${esc(MONTARIAS[mid]?.nome || mid)}: ${esc(i.credito)}, via Wikimedia Commons</li>`).join("")}<li>As demais: imagens enviadas pelo mestre.</li></ul></details>
     <details class="regras"><summary>Regras da corrida</summary><ul>
       <li>Em cada trecho, cada cavaleiro faz Sabedoria (Adestrar Animais) contra a CD do dinossauro.</li>
       <li>Sucesso: anda o número maior do deslocamento. Falha: o menor. Falha por 5 ou mais: não anda.</li>
