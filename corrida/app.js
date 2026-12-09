@@ -401,8 +401,8 @@ function painelApostas(calc) {
   let form = "";
   if (r.est === "prep") {
     const opts = calc.correndo.filter((c) => c.foraEm == null).sort((a, b) => od[a.mid] - od[b.mid])
-      .map((c) => `<option value="${c.mid}">${esc(c.mt.nome)} · ${esc(c.nomeCav)} (${oddTxt(od[c.mid])})</option>`).join("");
-    form = `<div class="aposta"><select id="apM">${opts}</select><input id="apV" type="number" min="1" value="10"><span>PO</span><button class="btn pri mini" data-acao="apostar">Apostar</button></div>
+      .map((c) => `<option value="${c.mid}"${st.apM === c.mid ? " selected" : ""}>${esc(c.mt.nome)} · ${esc(c.nomeCav)} (${oddTxt(od[c.mid])})</option>`).join("");
+    form = `<div class="aposta"><select id="apM">${opts}</select><input id="apV" type="number" min="1" value="${st.apV || 10}"><span>PO</span><button class="btn pri mini" data-acao="apostar">Apostar</button></div>
       <p class="dica">Se o seu escolhido vencer, você recebe o valor apostado vezes (odds + 1). Tire o valor do seu cartão de Moedas na ficha.</p>`;
   } else if (!minhas) return "";
   return `<section class="card apostas"><h3>🎲 Apostas</h3>${form}${minhas ? `<ul class="minhas">${minhas}</ul>` : ""}${r.est === "fim" && meu ? `<p><b>${meu.recebe ? `Você recebe ${meu.recebe} PO` : "Não foi dessa vez."}</b></p>` : ""}</section>`;
@@ -656,8 +656,11 @@ document.addEventListener("click", async (ev) => {
   render();
 });
 
+document.addEventListener("input", (ev) => { if (ev.target.id === "apM") st.apM = ev.target.value; if (ev.target.id === "apV") st.apV = ev.target.value; });
 document.addEventListener("change", async (ev) => {
   const el = ev.target;
+  if (el.id === "apM") st.apM = el.value;
+  if (el.id === "apV") st.apV = el.value;
   try {
     if (el.dataset.acao === "corrida") { st.ver = el.value; st.verManual = el.value !== st.mesa.ativa; el.blur(); }
     else if (el.dataset.acao === "designar") { await designar(el.dataset.m, el.value); el.blur(); }

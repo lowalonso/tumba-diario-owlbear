@@ -175,3 +175,5 @@ body.modo-telao { background: #11131c; }
 .narra { border-color: #f5d33b55; background: rgba(245,211,59,.06); }
 .narra p { margin: 4px 0 0; font-family: var(--serif); font-size: 13px; line-height: 1.45; }
 .narra-t { font-family: var(--serif); font-size: 15px; margin: 0 0 10px; }
+.btn.pri small { color: var(--accent-text); opacity: .75; font-weight: 500; }
+.selo { align-self: flex-start; }
