@@ -12,14 +12,30 @@ export const MAX_JOGADORES = 3; // jogadores por prova, além dos PNJs
 
 // Por espécie: quantas patas usa para correr e uma curiosidade para a tela de escolha.
 export const ESPECIE_INFO = {
-  tiranossauro: { patas: 2, curio: "Tinha uma das mordidas mais fortes de qualquer animal terrestre: esmagava ossos." },
-  alossauro: { patas: 2, curio: "Viveu uns 80 milhões de anos antes do tiranossauro e tinha cristas de osso acima dos olhos." },
-  deinonico: { patas: 2, curio: "A garra em forma de foice do pé inspirou os \"velociraptors\" dos filmes." },
-  hadrossauro: { patas: 2, curio: "O \"bico de pato\" escondia centenas de dentes que se renovavam a vida toda." },
-  triceratopo: { patas: 4, curio: "O crânio passava de 2 metros, um dos maiores de qualquer animal terrestre." },
-  anquilossauro: { patas: 4, curio: "Era coberto de placas de osso, e a cauda terminava numa clava capaz de quebrar ossos." },
-  estegossauro: { patas: 4, curio: "Tinha o cérebro do tamanho de uma noz; as placas das costas ajudavam a regular o calor." },
-  dimetrodonte: { patas: 4, curio: "Nem é dinossauro: viveu mais de 40 milhões de anos antes deles e é parente distante dos mamíferos." },
+  tiranossauro: { patas: 2, curio: [
+    "Enxerga em profundidade como uma águia e fareja carne a quilômetros de distância.",
+    "Enlouquece com coceira: os bracinhos não alcançam, e ele se esfrega em qualquer parede, barraca ou cavaleiro que estiver perto."] },
+  alossauro: { patas: 2, curio: [
+    "Ataca abrindo a boca bem larga e batendo a cabeça de cima para baixo, como um machado.",
+    "Tem pavor de araras: um grito de papagaio na arquibancada e ele empaca no meio da pista."] },
+  deinonico: { patas: 2, curio: [
+    "Tem penas e corre com a garra em foice do pé levantada, para não gastar a ponta no chão.",
+    "Coleciona coisas brilhantes: uma moeda jogada na pista e ele sai correndo atrás dela."] },
+  hadrossauro: { patas: 2, curio: [
+    "Mastiga com centenas de dentes que se renovam a vida toda e vive em manadas barulhentas.",
+    "Canta quando está feliz: se o cavaleiro assobia junto, ele corre como nunca."] },
+  triceratopo: { patas: 4, curio: [
+    "Usa o escudo enorme do pescoço para se exibir e a cabeça de quase 2 metros para empurrar rivais.",
+    "Não suporta ser ultrapassado pela esquerda: vira a cabeça e dá uma chifrada no vizinho."] },
+  anquilossauro: { patas: 4, curio: [
+    "Tem placas de osso até nas pálpebras, e a clava da cauda quebra a perna de um predador.",
+    "Adora creme de chocolate com nozes: um pote na frente do focinho vale mais que qualquer chicote."] },
+  estegossauro: { patas: 4, curio: [
+    "Tem o cérebro do tamanho de uma noz e se defende balançando a cauda cheia de espinhos.",
+    "Cochila em pé quando o sol esquenta as placas: o cavaleiro distraído acorda parado no meio da pista."] },
+  dimetrodonte: { patas: 4, curio: [
+    "Nem é dinossauro: é parente distante dos mamíferos e esquenta o corpo virando a vela das costas para o sol.",
+    "Morre de ciúmes da própria vela: se alguém encosta nela, ele para tudo para morder o culpado."] },
 };
 
 // d: deslocamento [falha, sucesso]; louco: o * da tabela (chicote que falha por 5+ enlouquece o bicho)
