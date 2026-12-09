@@ -10,20 +10,8 @@ export const MODAL_ID = `${ID}/modal`;
 export const MAX_CORREDORES = 12;
 export const MAX_JOGADORES = 3; // jogadores por prova, além dos PNJs
 
-// Imagens de licença livre do Wikimedia Commons, carregadas direto de lá (com crédito na aba Placar).
-const FP = (f) => `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(f)}?width=360`;
-export const IMG_COMMONS = {
-  chifre: { url: FP("Triceratops BW.jpg"), credito: "Nobu Tamura, CC BY 2.5" },
-  rocha: { url: FP("Triceratops-000242.jpg"), credito: "Nobu Tamura / MathKnight, CC BY-SA 4.0" },
-  casco: { url: FP("Euoplocephalus BW transparent.png"), credito: "Nobu Tamura, CC BY-SA 3.0" },
-  placa: { url: FP("Stegosaurus BW.jpg"), credito: "Nobu Tamura, CC BY 2.5" },
-  brasa: { url: FP('Dimetrodon grandis in "high walk" pose.png'), credito: "PrehistoryByLiam, CC BY-SA 4.0" },
-  mandibula: { url: FP("Allosaurus fragilis illustration 2.png"), credito: "MakairodonX, CC BY 4.0" },
-  garra: { url: FP("202005 Deinonychus antirrhopus.png"), credito: "DataBase Center for Life Science (DBCLS), CC BY 4.0" },
-  bico: { url: FP("Edmontosaurus annectens.png"), credito: "Connor Ashbridge, CC BY 4.0" },
-  sopro: { url: FP("Life reconstruction of Corythosaurus casuarius.png"), credito: "Connor Ashbridge, CC BY-SA 4.0" },
-  faisca: { url: FP("Dilophosaurus wetherilli.PNG"), credito: "Leandra Walters (Senter & Robins), CC BY 2.5" },
-};
+// Antes vinham do Wikimedia Commons; agora todas as montarias têm ilustração própria em img/.
+export const IMG_COMMONS = {};
 
 // Por espécie: quantas patas usa para correr e uma curiosidade para a tela de escolha.
 export const ESPECIE_INFO = {
