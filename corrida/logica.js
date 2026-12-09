@@ -1,5 +1,5 @@
 // Regras da corrida, sem Owlbear: dá para testar no Node.
-import { TIPOS, MONTARIAS, CORRIDAS, TRECHOS, K_MESA, ID, ESPECIE_INFO, MAX_JOGADORES, IMG_COMMONS } from "./dados.js?v=1.0.13";
+import { TIPOS, MONTARIAS, CORRIDAS, TRECHOS, K_MESA, ID, ESPECIE_INFO, MAX_JOGADORES, IMG_COMMONS } from "./dados.js?v=1.0.14";
 
 export const d20 = () => {
   const a = new Uint32Array(1);
@@ -45,6 +45,7 @@ export const ESPECIES = {
   hadrossauro: { nome: "Hadrossauro", re: /hadro|parasaur|iguanod|duck|pato/i },
   dimetrodonte: { nome: "Dimetrodonte", re: /dimetro/i },
   dilofossauro: { nome: "Dilofossauro", re: /diloph|dilof/i },
+  utahraptor: { nome: "Utahraptor", re: /utah/i },
   anquilossauro: { nome: "Anquilossauro", re: /ankylo|anquilo/i },
   estegossauro: { nome: "Estegossauro", re: /stego|estego/i },
 };
@@ -55,8 +56,8 @@ export function especie(m) {
   return m.tipo === "outro" ? "anquilossauro" : m.tipo;
 }
 // Imagens que já vêm com a extensão (pasta img/), por montaria ou por espécie.
-const IMG_EMBUTIDAS = new Set(["tiranossauro", "alossauro", "triceratopo", "deinonico", "hadrossauro", "dimetrodonte", "anquilossauro", "estegossauro", "zongo", "trovao", "marcadorsal", "esmaga", "pestinha", "honker", "escotilhas", "mandibula", "ubtao", "chifre", "rocha", "brasa", "tesouro", "grung", "casco", "suculenta", "placa", "banana", "bico", "sopro", "princesa", "garra", "faisca"]);
-export const IMG_PADRAO = (k) => (IMG_EMBUTIDAS.has(k) ? new URL(`./img/${k}.png?v=1.0.13`, import.meta.url).href : "");
+const IMG_EMBUTIDAS = new Set(["tiranossauro", "alossauro", "triceratopo", "deinonico", "hadrossauro", "dimetrodonte", "anquilossauro", "estegossauro", "zongo", "trovao", "marcadorsal", "esmaga", "pestinha", "honker", "escotilhas", "mandibula", "ubtao", "chifre", "rocha", "brasa", "tesouro", "grung", "casco", "suculenta", "placa", "banana", "bico", "sopro", "princesa", "garra", "faisca", "almumit"]);
+export const IMG_PADRAO = (k) => (IMG_EMBUTIDAS.has(k) ? new URL(`./img/${k}.png?v=1.0.14`, import.meta.url).href : "");
 const norm = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 /** Casa uma lista de imagens ({nome, url}) pelo nome do arquivo: primeiro o nome de uma montaria, depois a espécie. */
 export function casarImagens(imgs, mesa = {}) {
