@@ -1,5 +1,5 @@
 // Regras da corrida, sem Owlbear: dá para testar no Node.
-import { TIPOS, MONTARIAS, CORRIDAS, TRECHOS, K_MESA, ID, ESPECIE_INFO, MAX_JOGADORES, IMG_COMMONS } from "./dados.js?v=1.0.22";
+import { TIPOS, MONTARIAS, CORRIDAS, TRECHOS, K_MESA, ID, ESPECIE_INFO, MAX_JOGADORES, IMG_COMMONS } from "./dados.js?v=1.0.23";
 
 export const d20 = () => {
   const a = new Uint32Array(1);
@@ -58,7 +58,7 @@ export function especie(m) {
 }
 // Imagens que já vêm com a extensão (pasta img/), por montaria ou por espécie.
 const IMG_EMBUTIDAS = new Set(["tiranossauro", "alossauro", "triceratopo", "deinonico", "hadrossauro", "dimetrodonte", "anquilossauro", "estegossauro", "zongo", "trovao", "marcadorsal", "esmaga", "pestinha", "honker", "escotilhas", "mandibula", "ubtao", "chifre", "rocha", "brasa", "tesouro", "grung", "casco", "suculenta", "placa", "banana", "bico", "sopro", "princesa", "garra", "faisca", "almumit", "catatau"]);
-export const IMG_PADRAO = (k) => (IMG_EMBUTIDAS.has(k) ? new URL(`./img/${k}.png?v=1.0.22`, import.meta.url).href : "");
+export const IMG_PADRAO = (k) => (IMG_EMBUTIDAS.has(k) ? new URL(`./img/${k}.png?v=1.0.23`, import.meta.url).href : "");
 const norm = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 /** Casa uma lista de imagens ({nome, url}) pelo nome do arquivo: primeiro o nome de uma montaria, depois a espécie. */
 export function casarImagens(imgs, mesa = {}) {
@@ -161,7 +161,7 @@ export function calcular(mesa, jog, defId) {
   ordem.forEach((c, i) => { if (ult === null || c.total !== ult.total || (c.foraEm != null) !== (ult.foraEm != null)) pos = i + 1; c.pos = pos; ult = c; });
   const maxHi = Math.max(15, ...correndo.map((c) => c.mt.t.d[1]));
   const comprimento = maxHi * n;
-  const faseIni = run.est === "corre" && run.fase === "ini";
+  const faseIni = false; // a iniciativa agora é rolada sozinha na largada (corridas antigas com fase "ini" são acertadas pelo mestre)
   const pendentes = run.est === "corre" && !faseIni ? correndo.filter((c) => c.trechos[run.t]?.pendente) : [];
   // ordem de turnos: iniciativa maior primeiro (empate: maior bônus); quem não tem iniciativa fica no fim
   const ordemIni = [...correndo].sort((a, b) => (b.ini ? 1 : 0) - (a.ini ? 1 : 0) || (b.ini?.total ?? 0) - (a.ini?.total ?? 0) || (b.ini?.b ?? 0) - (a.ini?.b ?? 0));

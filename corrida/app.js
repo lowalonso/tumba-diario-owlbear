@@ -1,10 +1,10 @@
 import OBR from "https://esm.sh/@owlbear-rodeo/sdk@3";
-import { ROTA, PONTOS, MAPA_PROP, K_MESA, kJog, CANAL_LOG, CANAL_TELAO, MODAL_ID, MAX_CORREDORES, MAX_JOGADORES, IMG_COMMONS, TIPOS, MONTARIAS, TRECHOS, PREMIOS } from "./dados.js?v=1.0.22";
+import { ROTA, PONTOS, MAPA_PROP, K_MESA, kJog, CANAL_LOG, CANAL_TELAO, MODAL_ID, MAX_CORREDORES, MAX_JOGADORES, IMG_COMMONS, TIPOS, MONTARIAS, TRECHOS, PREMIOS } from "./dados.js?v=1.0.23";
 import {
   d20, rolarDados, lerSala, runVazio, listaCorridas, corridaDef, montaria, calcular, chaveRun,
   avaliar, rolagemAuto, atributos, vagasJogadores, ESPECIES, IMG_PADRAO, casarImagens, desvCombate, motivoDesv, textoRolagem, alvosPerto, chances, odd, oddTxt, resultadoApostas,
-} from "./logica.js?v=1.0.22";
-import { rolarTeste, lerFicha, rolarNotacao } from "./dados3d.js?v=1.0.22";
+} from "./logica.js?v=1.0.23";
+import { rolarTeste, lerFicha, rolarNotacao } from "./dados3d.js?v=1.0.23";
 
 const q = new URLSearchParams(location.search);
 const TELAO = q.has("telao");
@@ -150,7 +150,7 @@ async function comecarTrechos() {
     const calc = calcular(mesa, st.jog, id);
     const r = run(mesa, id);
     r.ini ||= {};
-    for (const c of calc.pendIni) r.ini[c.mid] = [d20(), bonusIni(c), Date.now()];
+    for (const c of calc.correndo) if (!c.ini && c.foraEm == null) r.ini[c.mid] = [d20(), bonusIni(c), Date.now()];
     delete r.fase;
   });
   const calc = calcular(lerSala(await OBR.room.getMetadata()).mesa, st.jog, id);
@@ -839,6 +839,8 @@ function render() {
   if (digitados.length) queueMicrotask(() => { for (const [a, m, v] of digitados) { const e = document.querySelector(`[data-${a}="${m}"]`); if (e) e.value = v; } });
   const id = verId();
   const calc = calcular(st.mesa, st.jog, id);
+  // corrida começada na versão em que cada um rolava a iniciativa: o mestre rola a de quem falta e segue
+  if (st.eu.gm && !TELAO && calc.run.est === "corre" && calc.run.fase === "ini" && !st.migrouIni) { st.migrouIni = true; comecarTrechos().catch((e) => console.warn(e)); }
   vezAutomatica(calc);
   if (TELAO) {
     $("#app").innerHTML = `<div class="telao"><header><h1>🏁 ${esc(calc.def.nome)}</h1><div>${statusLinha(calc)}</div><button class="btn mini" data-acao="fechar">Fechar</button></header>
