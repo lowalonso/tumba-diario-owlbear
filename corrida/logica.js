@@ -1,5 +1,5 @@
 // Regras da corrida, sem Owlbear: dá para testar no Node.
-import { TIPOS, MONTARIAS, CORRIDAS, TRECHOS, K_MESA, ID, ESPECIE_INFO, MAX_JOGADORES, IMG_COMMONS } from "./dados.js?v=1.0.10";
+import { TIPOS, MONTARIAS, CORRIDAS, TRECHOS, K_MESA, ID, ESPECIE_INFO, MAX_JOGADORES, IMG_COMMONS } from "./dados.js?v=1.0.11";
 
 export const d20 = () => {
   const a = new Uint32Array(1);
@@ -44,6 +44,7 @@ export const ESPECIES = {
   deinonico: { nome: "Deinônico", re: /deinon|raptor/i },
   hadrossauro: { nome: "Hadrossauro", re: /hadro|parasaur|iguanod|duck|pato/i },
   dimetrodonte: { nome: "Dimetrodonte", re: /dimetro/i },
+  dilofossauro: { nome: "Dilofossauro", re: /diloph|dilof/i },
   anquilossauro: { nome: "Anquilossauro", re: /ankylo|anquilo/i },
   estegossauro: { nome: "Estegossauro", re: /stego|estego/i },
 };
@@ -55,7 +56,7 @@ export function especie(m) {
 }
 // Imagens que já vêm com a extensão (pasta img/), por montaria ou por espécie.
 const IMG_EMBUTIDAS = new Set(["tiranossauro", "alossauro", "triceratopo", "deinonico", "hadrossauro", "dimetrodonte", "anquilossauro", "estegossauro", "zongo", "trovao", "marcadorsal", "esmaga", "pestinha"]);
-export const IMG_PADRAO = (k) => (IMG_EMBUTIDAS.has(k) ? new URL(`./img/${k}.png?v=1.0.10`, import.meta.url).href : "");
+export const IMG_PADRAO = (k) => (IMG_EMBUTIDAS.has(k) ? new URL(`./img/${k}.png?v=1.0.11`, import.meta.url).href : "");
 const norm = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 /** Casa uma lista de imagens ({nome, url}) pelo nome do arquivo: primeiro o nome de uma montaria, depois a espécie. */
 export function casarImagens(imgs, mesa = {}) {

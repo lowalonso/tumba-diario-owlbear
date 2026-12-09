@@ -22,6 +22,7 @@ export const IMG_COMMONS = {
   garra: { url: FP("202005 Deinonychus antirrhopus.png"), credito: "DataBase Center for Life Science (DBCLS), CC BY 4.0" },
   bico: { url: FP("Edmontosaurus annectens.png"), credito: "Connor Ashbridge, CC BY 4.0" },
   sopro: { url: FP("Life reconstruction of Corythosaurus casuarius.png"), credito: "Connor Ashbridge, CC BY-SA 4.0" },
+  faisca: { url: FP("Dilophosaurus wetherilli.PNG"), credito: "Leandra Walters (Senter & Robins), CC BY 2.5" },
 };
 
 // Por espécie: quantas patas usa para correr e uma curiosidade para a tela de escolha.
@@ -47,6 +48,9 @@ export const ESPECIE_INFO = {
   estegossauro: { patas: 4, curio: [
     "Tem o cérebro do tamanho de uma noz e se defende balançando a cauda cheia de espinhos.",
     "Cochila em pé quando o sol esquenta as placas: o cavaleiro distraído acorda parado no meio da pista."] },
+  dilofossauro: { patas: 2, curio: [
+    "Tem duas cristas finas de osso no alto da cabeça, que usa para se exibir.",
+    "Só cospe veneno nas histórias dos bardos: na pista, cospe caroço de manga no cavaleiro do lado."] },
   dimetrodonte: { patas: 4, curio: [
     "Nem é dinossauro: é parente distante dos mamíferos e esquenta o corpo virando a vela das costas para o sol.",
     "Morre de ciúmes da própria vela: se alguém encosta nela, ele para tudo para morder o culpado."] },
@@ -90,7 +94,7 @@ export const MONTARIAS = {
   marcadorsal: { nome: "Marcadorsal", tipo: "tiranossauro", cav: "Velho Bakari", mod: 3, cor: "#6b4f3a", nota: "PNJ genérico. Tiranossauro na última corrida." },
   rocha: { nome: "Rocha Viva", tipo: "triceratopo", cav: "", mod: 0, estabulo: true, cor: "#7a7f6b", nota: "Tricerátopo do estábulo. Aguenta pancada." },
   sopro: { nome: "Sopro de Vento", tipo: "hadrossauro", cav: "", mod: 0, estabulo: true, cor: "#9fd36b", nota: "Hadrossauro do estábulo. Fácil, mas frágil." },
-  faisca: { nome: "Faísca", tipo: "deinonico", cav: "", mod: 0, estabulo: true, cor: "#f28c28", nota: "Deinônico do estábulo." },
+  faisca: { nome: "Faísca", tipo: "deinonico", esp: "dilofossauro", cav: "", mod: 0, estabulo: true, cor: "#f28c28", nota: "Dilofossauro do estábulo, com a mesma ficha de um deinônico." },
 };
 
 // Batem com os 8 "!" do mapa do percurso (da largada, bandeira verde, ao Grande Coliseu, bandeira vermelha).
