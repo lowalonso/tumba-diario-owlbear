@@ -270,3 +270,16 @@ body.modo-telao { background: #11131c; }
 .falta .dg { display: inline-flex; gap: 4px; align-items: center; }
 .falta .dg input[type=number] { width: 52px; }
 .falta .dg label { display: inline-flex; gap: 3px; align-items: center; }
+/* ordem dos turnos */
+.turnos { margin: 8px 0; padding: 8px 10px; border-radius: 10px; background: #ffffff0a; border: 1px solid #ffffff1a; }
+.turnos .vez-t { margin: 0 0 6px; }
+.turnos .ots { display: flex; flex-wrap: wrap; gap: 5px; }
+.turnos .ot { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px 4px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--cor) 50%, transparent); font-size: 12px; }
+.turnos .ot .ico { width: 20px; height: 20px; }
+.turnos .ot small { opacity: .7; }
+.turnos .ot.vez { background: color-mix(in srgb, var(--cor) 35%, transparent); font-weight: 700; box-shadow: 0 0 0 2px #f2c14e; }
+.turnos .ot.feito { opacity: .55; }
+.turnos .ot.fora { opacity: .35; text-decoration: line-through; }
+.falta .fr.vez { background: #f2c14e1f; border-radius: 8px; }
+.suavez { margin: 4px 0; font-weight: 700; color: #f2c14e; }
+.espera { margin: 4px 0; }

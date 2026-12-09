@@ -1,10 +1,10 @@
 import OBR from "https://esm.sh/@owlbear-rodeo/sdk@3";
-import { ROTA, PONTOS, MAPA_PROP, K_MESA, kJog, CANAL_LOG, CANAL_TELAO, MODAL_ID, MAX_CORREDORES, MAX_JOGADORES, IMG_COMMONS, TIPOS, MONTARIAS, TRECHOS, PREMIOS } from "./dados.js?v=1.0.19";
+import { ROTA, PONTOS, MAPA_PROP, K_MESA, kJog, CANAL_LOG, CANAL_TELAO, MODAL_ID, MAX_CORREDORES, MAX_JOGADORES, IMG_COMMONS, TIPOS, MONTARIAS, TRECHOS, PREMIOS } from "./dados.js?v=1.0.20";
 import {
   d20, rolarDados, lerSala, runVazio, listaCorridas, corridaDef, montaria, calcular, chaveRun,
   avaliar, rolagemAuto, atributos, vagasJogadores, ESPECIES, IMG_PADRAO, casarImagens, desvCombate, motivoDesv, textoRolagem, alvosPerto, chances, odd, oddTxt, resultadoApostas,
-} from "./logica.js?v=1.0.19";
-import { rolarTeste, lerFicha, rolarNotacao } from "./dados3d.js?v=1.0.19";
+} from "./logica.js?v=1.0.20";
+import { rolarTeste, lerFicha, rolarNotacao } from "./dados3d.js?v=1.0.20";
 
 const q = new URLSearchParams(location.search);
 const TELAO = q.has("telao");
@@ -45,6 +45,7 @@ async function salvarEu(fn) {
   const vivas = new Set(listaCorridas(mesa).map((d) => chaveRun(d.id, mesa.runs?.[d.id] || runVazio())));
   for (const k of Object.keys(eu.r)) if (!vivas.has(k)) delete eu.r[k];
   for (const k of Object.keys(eu.ap || {})) if (!vivas.has(k)) delete eu.ap[k];
+  for (const k of Object.keys(eu.ini || {})) if (!vivas.has(k)) delete eu.ini[k];
   await OBR.room.setMetadata({ [kJog(st.eu.id)]: eu });
 }
 const run = (mesa, id) => (mesa.runs[id] ||= runVazio());
@@ -82,7 +83,8 @@ async function rolarMeu() {
   const calc = calcular(st.mesa, st.jog, verId());
   const c = calc.corredores.find((x) => x.pid === st.eu.id);
   const t = calc.run.t;
-  if (!c || calc.run.est !== "corre" || !c.trechos[t]?.pendente) return;
+  if (!c || calc.run.est !== "corre" || calc.faseIni || !c.trechos[t]?.pendente) return;
+  if (calc.vez && calc.vez.mid !== c.mid) { OBR.notification?.show?.(`Ainda não é sua vez: agora é ${calc.vez.nomeCav || calc.vez.mt.nome}.`, "WARNING"); return; }
   st.ocupado = true;
   try {
     render();
@@ -107,16 +109,79 @@ async function rolarMeu() {
   } finally { st.ocupado = false; }
 }
 
-// ---------- ações do mestre ----------
-function rolarPNJs(mesa, id) {
+// ---------- iniciativa e turnos ----------
+const BONUS_INI_PNJ = 1;
+const bonusIni = (c) => (c.pid ? +st.jog[c.pid]?.iniB || 0 : (c.mt.ini ?? BONUS_INI_PNJ));
+function rolarIniPNJs(mesa, id) {
   const calc = calcular(mesa, st.jog, id);
   const r = run(mesa, id);
-  for (const c of calc.correndo) {
-    if (c.pid || c.foraEm != null && c.foraEm <= r.t) continue;
-    if (!c.trechos[r.t]?.pendente) continue;
-    (r.rol[c.mid] ||= {})[r.t] = rolagemAuto(c, calc, { npc: true });
-  }
+  r.ini ||= {};
+  for (const c of calc.correndo) if (!c.pid && !c.ini) r.ini[c.mid] = [d20(), bonusIni(c), Date.now()];
 }
+async function rolarIniMeu() {
+  if (st.ocupado) return;
+  const calc = calcular(st.mesa, st.jog, verId());
+  const c = calc.corredores.find((x) => x.pid === st.eu.id);
+  if (!c || !calc.faseIni || c.ini) return;
+  const b = +st.jog[st.eu.id]?.iniB || 0;
+  st.ocupado = true;
+  try {
+    render();
+    const r = await rolarNotacao(b ? `1d20${b > 0 ? "+" : ""}${b}` : "1d20");
+    const d = r.d20 ?? (r.total - b);
+    await salvarEu((eu) => { (eu.ini ||= {})[calc.rk] = [d, b, Date.now()]; });
+    await logar({ character: c.nomeCav, label: `🏁 Iniciativa (${c.mt.nome})`, detail: `d20 ${d} ${sinal(b)}`, total: d + b, nat: d === 20 ? 20 : d === 1 ? 1 : undefined,
+      tela: { ico: c.mt.icone, img: c.mt.img, cor: c.mt.cor, quem: c.nomeCav, num: d + b, dado: d, txt: `Iniciativa: d20 ${d} ${sinal(b)} = ${d + b}`, ok: 1 } });
+  } finally { st.ocupado = false; }
+}
+async function iniPor(mid, total) {
+  const id = verId();
+  await salvarMesa((mesa) => {
+    const calc = calcular(mesa, st.jog, id);
+    const c = calc.corredores.find((x) => x.mid === mid);
+    if (!c) return;
+    const r = run(mesa, id);
+    (r.ini ||= {})[mid] = total == null ? [d20(), bonusIni(c), Date.now()] : [total, 0, Date.now()];
+  });
+}
+async function comecarTrechos() {
+  const id = verId();
+  await salvarMesa((mesa) => {
+    const calc = calcular(mesa, st.jog, id);
+    const r = run(mesa, id);
+    r.ini ||= {};
+    for (const c of calc.pendIni) r.ini[c.mid] = [d20(), bonusIni(c), Date.now()];
+    delete r.fase;
+  });
+  const calc = calcular(lerSala(await OBR.room.getMetadata()).mesa, st.jog, id);
+  await logar({ kind: "use", character: "🏁 Corrida", label: `— LARGADA! ${calc.def.nome}`, sub: `Ordem dos turnos: ${calc.ordemIni.map((c, i) => `${i + 1}. ${c.nomeCav || c.mt.nome} (${c.ini?.total ?? "—"})`).join(" · ")}` });
+}
+/** Faixa com a ordem dos turnos e de quem é a vez. */
+function ordemTurnos(calc) {
+  if (calc.run.est !== "corre") return "";
+  const itens = calc.ordemIni.map((c, i) => {
+    const fora = c.foraEm != null;
+    const feito = !calc.faseIni && !fora && !c.trechos[calc.run.t]?.pendente;
+    const cls = fora ? "fora" : calc.vez === c ? "vez" : feito ? "feito" : "";
+    return `<span class="ot ${cls}" style="--cor:${c.mt.cor}" title="${esc(c.mt.nome)}">${calc.vez === c ? "▶ " : ""}${i + 1}. ${icone(c.mt)} ${esc(c.nomeCav || c.mt.nome)} <small>${c.ini ? c.ini.total : "?"}</small>${feito ? " ✓" : ""}</span>`;
+  }).join("");
+  const vez = calc.faseIni ? `🎲 Iniciativa: ${calc.pendIni.length ? `faltam ${calc.pendIni.map((c) => esc(c.nomeCav || c.mt.nome)).join(", ")}` : "todos rolaram, esperando o mestre começar"}`
+    : calc.vez ? `Vez de <b>${esc(calc.vez.nomeCav || calc.vez.mt.nome)}</b> (${esc(calc.vez.mt.nome)}): ${calc.combate ? "atacar (se quiser) e depois " : ""}rolar Adestrar Animais` : "Todos jogaram neste trecho.";
+  return `<div class="turnos"><p class="vez-t">${vez}</p><div class="ots">${itens}</div></div>`;
+}
+// NPC da vez rola sozinho (no navegador do mestre), a menos que tenha alvo para atacar
+function vezAutomatica(calc) {
+  if (!st.eu.gm || TELAO || !calc.vez || calc.vez.pid) return;
+  const c = calc.vez, r = calc.run;
+  const podeAtacar = calc.combate && r.atkT?.[c.mid] !== r.t && alvosPerto(calc, c).length;
+  if (podeAtacar) return;
+  const chave = `${calc.rk}:${r.t}:${c.mid}`;
+  if (st.autoVez === chave) return;
+  st.autoVez = chave;
+  setTimeout(() => { const k = calcular(st.mesa, st.jog, verId()); if (k.vez?.mid === c.mid && k.rk === calc.rk && k.run.t === r.t) rolarPor(c.mid); }, 1200);
+}
+
+// ---------- ações do mestre ----------
 function rolarFaltantes(mesa, id) {
   const calc = calcular(mesa, st.jog, id);
   const r = run(mesa, id);
@@ -127,9 +192,9 @@ function rolarFaltantes(mesa, id) {
 
 async function largada() {
   const id = verId();
-  await salvarMesa((mesa) => { const r = run(mesa, id); r.est = "corre"; r.t = 0; mesa.ativa = id; rolarPNJs(mesa, id); });
+  await salvarMesa((mesa) => { const r = run(mesa, id); r.est = "corre"; r.t = 0; r.fase = "ini"; r.ini = {}; mesa.ativa = id; rolarIniPNJs(mesa, id); });
   const def = corridaDef(st.mesa, id);
-  logar({ kind: "use", character: "🏁 Corrida", label: `— LARGADA! ${def.nome}`, sub: `Trecho 1: ${calcular(st.mesa, st.jog, id).nomes[0]}. Rolem Adestrar Animais!` });
+  logar({ kind: "use", character: "🏁 Corrida", label: `— ${def.nome}: todos alinhados na largada!`, sub: "Rolem iniciativa (d20 + Destreza do cavaleiro). Ela define a ordem dos turnos em cada trecho." });
   abrirTelao(true);
 }
 
@@ -142,7 +207,6 @@ async function avancar() {
     const n = corridaDef(mesa, id).trechos || 8;
     if (r.t >= n - 1) { r.est = "fim"; return true; }
     r.t += 1;
-    rolarPNJs(mesa, id);
     return false;
   });
   // resumo para a mesa, com a corrida já gravada
@@ -441,6 +505,7 @@ function pista(calc, grande = false) {
 function statusLinha(calc) {
   const r = calc.run;
   if (r.est === "prep") return `<span class="tag prep">Preparação</span> ${calc.correndo.length} corredores · ${calc.n} trechos`;
+  if (r.est === "corre" && calc.faseIni) return `<span class="tag corre">Largada</span> <b>Iniciativa</b>${calc.pendIni.length ? ` · faltam ${calc.pendIni.length}` : " · todos rolaram"}`;
   if (r.est === "fim") return `<span class="tag fim">Encerrada</span> Vencedor: <b>${esc(calc.ordem[0]?.nomeCav || "—")}</b>`;
   return `<span class="tag corre">Trecho ${r.t + 1} de ${calc.n}</span> <b>${esc(calc.nomes[r.t])}</b>${calc.pendentes.length ? ` · faltam ${calc.pendentes.length}` : " · todos rolaram"}`;
 }
@@ -490,7 +555,8 @@ function barraVida(c, calc) {
 }
 
 function blocoAtaque(c, calc) {
-  if (!calc.combate || calc.run.est !== "corre" || c.foraEm != null) return "";
+  if (!calc.combate || calc.run.est !== "corre" || calc.faseIni || c.foraEm != null) return "";
+  if (calc.vez !== c) return "";
   const alvos = alvosPerto(calc, c);
   const t = c.mt.t;
   if (calc.run.atkT?.[c.mid] === calc.run.t) return `<p class="dica">⚔ Seu dinossauro já atacou neste trecho.</p>`;
@@ -556,11 +622,20 @@ function painelJogador(calc, compacto = false) {
   if (calc.run.est === "prep") acao = `<p class="dica">Esperando a largada do mestre. Para trocar, toque em Montar em outro dinossauro abaixo.</p><button class="btn mini" data-acao="desmontar">Desistir desta montaria</button><button class="btn mini" data-acao="telao">📺 Ver em tela cheia</button>${compacto ? "" : `<div class="monts">${ordemEscolha(calc).map((x) => cartaoMontaria(x, calc, { escolha: true })).join("")}</div>`}`;
   else if (calc.run.est === "fim") acao = `<p class="dica">Corrida encerrada. Você terminou em ${c.pos}º com ${c.total} pés.</p>`;
   else if (c.foraEm != null) acao = `<p class="aviso">${c.motivo === "louco" ? "Seu dinossauro enlouqueceu." : "Você está fora da corrida."}</p>`;
+  else if (calc.faseIni) {
+    const b = +eu.iniB || 0;
+    acao = c.ini ? `<p class="dica">Sua iniciativa: <b>${c.ini.total}</b>. Esperando os outros e o mestre começar.</p>`
+      : `<button class="btn pri grande" data-acao="rolarini" ${st.ocupado ? "disabled" : ""}>${st.ocupado ? "🎲 Rolando…" : "🎲 Rolar iniciativa"} (d20 ${sinal(b)})</button><p class="dica">A iniciativa é a do cavaleiro (d20 + Destreza). Ela define a ordem dos turnos em todos os trechos.</p>`;
+  }
+  else if (tr?.pendente && calc.vez && calc.vez !== c) {
+    const pos = calc.ordemIni.indexOf(c) + 1;
+    acao = `<p class="espera">⏳ Vez de <b>${esc(calc.vez.nomeCav || calc.vez.mt.nome)}</b>. Você é o ${pos}º na ordem dos turnos.</p>`;
+  }
   else if (tr?.pendente) {
     const aj = tr.aj || [];
     const extras = [aj[0] ? `${sinal(aj[0])} do mestre` : "", aj[1] === "v" ? "vantagem do mestre" : aj[1] === "d" ? "desvantagem do mestre" : "", motivoDesv(desvCombate(c, calc))].filter(Boolean);
     const modos = [["Normal", 0], ["Vantagem", 1], ["Desvantagem", 2], ["🪢 Chicote", 3]];
-    acao = `<div class="modos">${modos.map(([nm, v]) => `<button class="chip${st.modo === v ? " on" : ""}" data-acao="modo" data-v="${v}">${nm}</button>`).join("")}</div>
+    acao = `<p class="suavez">⭐ É a sua vez!${calc.combate ? " Ataque primeiro, se quiser, e depois role." : ""}</p><div class="modos">${modos.map(([nm, v]) => `<button class="chip${st.modo === v ? " on" : ""}" data-acao="modo" data-v="${v}">${nm}</button>`).join("")}</div>
       ${st.modo === 3 ? `<p class="dica">Chicote dá vantagem.${louco ? " <b>Cuidado:</b> se falhar por 5 ou mais, o dinossauro enlouquece e sai da corrida." : ""}</p>` : ""}
       ${extras.length ? `<p class="dica">${extras.join(" · ")}</p>` : ""}
       <button class="btn pri grande" data-acao="rolar" ${st.ocupado ? "disabled" : ""}>${st.ocupado ? "🎲 Rolando…" : "🎲 Rolar"} Adestrar Animais (${sinal(c.mod)}) · CD ${c.mt.t.cd}</button>`;
@@ -573,6 +648,7 @@ function painelJogador(calc, compacto = false) {
     <div class="campos">
       <label>Cavaleiro <input data-campo="nome" value="${esc(eu.nome || st.eu.nome)}" maxlength="30"></label>
       <label title="Vem da sua ficha do DiceCloud. Sem proficiência? Use o seu modificador de Sabedoria.">Adestrar Animais${st.ficha?.mod != null ? " (da ficha)" : ""} <input data-campo="mod" type="number" value="${+eu.mod || 0}" min="-5" max="20"></label>
+      <label title="Bônus de iniciativa do cavaleiro (Destreza). Vem da ficha do DiceCloud quando dá.">Iniciativa${st.ficha?.ini != null ? " (da ficha)" : ""} <input data-campo="iniB" type="number" value="${+eu.iniB || 0}" min="-5" max="15"></label>
     </div>
     ${vida}
     ${st.fichaMsg === "sem" ? `<p class="aviso">Não achei sua ficha do DiceCloud neste navegador. Carregue a ficha na extensão DiceCloud ou digite seu bônus de Adestrar Animais acima.</p>` : ""}
@@ -600,8 +676,14 @@ async function digitarRolagem(mid, v, ch) {
 /** Quem ainda não rolou neste trecho, com rolar pelo jogador ou digitar o valor. */
 function faltaRolar(calc) {
   if (calc.run.est !== "corre") return "";
+  if (calc.faseIni) {
+    const linhasI = calc.pendIni.map((c) => `<div class="fr" style="--cor:${c.mt.cor}">${icone(c.mt)}<div class="info"><b>${esc(c.nomeCav || "sem cavaleiro")}</b><small>${esc(c.mt.nome)} · ${c.pid ? "jogador" : "PNJ"} · iniciativa ${sinal(bonusIni(c))}</small></div>
+    <button class="btn mini" data-acao="inipor" data-m="${c.mid}">🎲 Rolar por ${c.pid ? "ele" : "PNJ"}</button>
+    <span class="dg"><input type="number" min="-5" max="40" placeholder="total" data-dgi="${c.mid}" title="Iniciativa total que saiu (d20 + Destreza)"><button class="btn mini" data-acao="digitarini" data-m="${c.mid}">OK</button></span></div>`).join("");
+    return `<div class="falta"><h4>🎲 Iniciativa: ${calc.pendIni.length ? `falta rolar (${calc.pendIni.length})` : "todos rolaram"}</h4>${linhasI}<small class="dica">Digite a iniciativa total (d20 + Destreza). Quem não rolar, o mestre rola ao começar.</small></div>`;
+  }
   if (!calc.pendentes.length) return `<div class="falta ok">✅ Todos rolaram neste trecho.</div>`;
-  const linhas = calc.pendentes.map((c) => `<div class="fr" style="--cor:${c.mt.cor}">${icone(c.mt)}<div class="info"><b>${esc(c.nomeCav || "sem cavaleiro")}</b><small>${esc(c.mt.nome)} · ${c.pid ? "jogador" : "PNJ"} · ${sinal(c.mod)} · CD ${c.mt.t.cd}</small></div>
+  const linhas = calc.ordemIni.filter((c) => calc.pendentes.includes(c)).map((c) => `<div class="fr${calc.vez === c ? " vez" : ""}" style="--cor:${c.mt.cor}">${icone(c.mt)}<div class="info"><b>${calc.vez === c ? "▶ " : ""}${esc(c.nomeCav || "sem cavaleiro")}</b><small>${esc(c.mt.nome)} · ${c.pid ? "jogador" : "PNJ"} · ${sinal(c.mod)} · CD ${c.mt.t.cd}</small></div>
     <button class="btn mini" data-acao="rolarpor" data-m="${c.mid}" ${st.ocupado ? "disabled" : ""}>🎲 Rolar por ${c.pid ? "ele" : "PNJ"}</button>
     <span class="dg"><input type="number" min="1" max="20" placeholder="d20" data-dg="${c.mid}" title="Valor do d20 que saiu (já com vantagem/desvantagem escolhida)"><label class="mini" title="Usou o chicote (vantagem, mas pode enlouquecer)"><input type="checkbox" data-dgch="${c.mid}"> chicote</label><button class="btn mini" data-acao="digitar" data-m="${c.mid}">OK</button></span></div>`).join("");
   return `<div class="falta"><h4>🎲 Falta rolar (${calc.pendentes.length}) <button class="btn mini" data-acao="rolartodos">Rolar por todos</button></h4>${linhas}<small class="dica">Digite só o d20 que saiu; o modificador e os ajustes do mestre entram sozinhos.</small></div>`;
@@ -612,6 +694,7 @@ function painelMestre(calc) {
   const ultimo = r.t >= calc.n - 1;
   let botoes = "";
   if (r.est === "prep") botoes = `<button class="btn pri grande" data-acao="largada">🏁 Largada!</button>`;
+  else if (r.est === "corre" && calc.faseIni) botoes = `<button class="btn pri grande" data-acao="comecar">▶ Começar a corrida (trecho 1)${calc.pendIni.length ? ` <small>(${calc.pendIni.length} sem iniciativa: o mestre rola)</small>` : ""}</button>`;
   else if (r.est === "corre") botoes = `<button class="btn pri grande" data-acao="avancar">${ultimo ? "🏆 Encerrar corrida" : `Próximo trecho ▶`}${calc.pendentes.length ? ` <small>(${calc.pendentes.length} sem rolar: o mestre rola)</small>` : ""}</button>
       <button class="btn mini" data-acao="voltar">◀ Voltar trecho</button>`;
   else botoes = `<button class="btn mini" data-acao="voltar">Reabrir o último trecho</button>`;
@@ -629,14 +712,14 @@ function painelMestre(calc) {
 
 /** Ataques dos dinossauros que não estão com jogadores: o mestre escolhe atacante e alvo num clique. */
 function ataquesPNJ(calc) {
-  if (!calc.combate || calc.run.est !== "corre") return "";
-  const linhas = calc.correndo.filter((c) => !c.pid && c.foraEm == null).map((c) => {
+  if (!calc.combate || calc.run.est !== "corre" || !calc.vez || calc.vez.pid) return "";
+  const linhas = [calc.vez].map((c) => {
     const alvos = alvosPerto(calc, c);
     const ja = calc.run.atkT?.[c.mid] === calc.run.t;
     return `<div class="apnj">${icone(c.mt)}<b>${esc(c.mt.nome)}</b><small>${esc(c.mt.t.arma)} ${sinal(c.mt.t.atk)}, ${c.mt.t.dano} · ❤ ${c.pv}/${c.pvMax}</small>
       <div class="alvos">${ja ? `<span class="feito">já atacou neste trecho</span>` : alvos.length ? alvos.map((o) => `<button class="btn mini alvo" data-acao="atacar" data-m="${c.mid}" data-alvo="${o.mid}" ${st.ocupado ? "disabled" : ""}>🎯 ${esc(o.mt.nome)} <small>CA ${o.mt.t.ca} · ${o.pv} PV</small></button>`).join("") : `<span class="feito">ninguém a até 15 pés</span>`}</div></div>`;
   }).join("");
-  return linhas ? `<section class="card"><h3>⚔ Ataques dos PNJs</h3>${linhas}</section>` : "";
+  return linhas ? `<section class="card"><h3>⚔ Vez do PNJ: ${esc(calc.vez.nomeCav || calc.vez.mt.nome)}</h3>${linhas}<button class="btn mini" data-acao="rolarpor" data-m="${calc.vez.mid}">🎲 Rolar Adestrar ${calc.run.atkT?.[calc.vez.mid] === calc.run.t ? "" : "sem atacar"}</button></section>` : "";
 }
 
 function botoesTelao(calc) {
@@ -644,6 +727,7 @@ function botoesTelao(calc) {
   if (r.est === "prep") return `<button class="btn pri grande" data-acao="largada">🏁 Largada!</button>`;
   if (r.est === "fim") return "";
   const ultimo = r.t >= calc.n - 1;
+  if (calc.faseIni) return `<button class="btn pri grande" data-acao="comecar">▶ Começar a corrida (trecho 1)</button>${faltaRolar(calc)}`;
   return `<button class="btn pri grande" data-acao="avancar">${ultimo ? "🏆 Encerrar corrida" : "Próximo trecho ▶"}</button>${faltaRolar(calc)}${ataquesPNJ(calc)}`;
 }
 
@@ -750,13 +834,14 @@ function render() {
   const ativo = document.activeElement;
   if (ativo && ["INPUT", "SELECT", "TEXTAREA"].includes(ativo.tagName) && ativo.closest("#app") && !TELAO) { st.rendPendente = true; return; }
   st.rendPendente = false;
-  const digitados = [...document.querySelectorAll("[data-dg]")].filter((e) => e.value).map((e) => [e.dataset.dg, e.value]);
-  if (digitados.length) queueMicrotask(() => { for (const [m, v] of digitados) { const e = document.querySelector(`[data-dg="${m}"]`); if (e) e.value = v; } });
+  const digitados = [...document.querySelectorAll("[data-dg],[data-dgi]")].filter((e) => e.value).map((e) => [e.dataset.dg ? "dg" : "dgi", e.dataset.dg || e.dataset.dgi, e.value]);
+  if (digitados.length) queueMicrotask(() => { for (const [a, m, v] of digitados) { const e = document.querySelector(`[data-${a}="${m}"]`); if (e) e.value = v; } });
   const id = verId();
   const calc = calcular(st.mesa, st.jog, id);
+  vezAutomatica(calc);
   if (TELAO) {
     $("#app").innerHTML = `<div class="telao"><header><h1>🏁 ${esc(calc.def.nome)}</h1><div>${statusLinha(calc)}</div><button class="btn mini" data-acao="fechar">Fechar</button></header>
-      ${calc.run.est === "prep" ? telaEscolha(calc) : `${calc.run.est === "corre" && TRECHOS[calc.run.t] ? `<p class="narra-t">📣 <b>${esc(TRECHOS[calc.run.t].nome)}:</b> ${esc(TRECHOS[calc.run.t].leia)}</p>` : ""}<div class="lado">${mapa(calc, true)}<div>${cartaoAtaque(calc)}${pista(calc, true)}${st.eu.gm ? botoesTelao(calc) : painelJogador(calc, true)}</div></div>`}
+      ${calc.run.est === "prep" ? telaEscolha(calc) : `${calc.run.est === "corre" && TRECHOS[calc.run.t] ? `<p class="narra-t">📣 <b>${esc(TRECHOS[calc.run.t].nome)}:</b> ${esc(TRECHOS[calc.run.t].leia)}</p>` : ""}${ordemTurnos(calc)}<div class="lado">${mapa(calc, true)}<div>${cartaoAtaque(calc)}${pista(calc, true)}${st.eu.gm ? botoesTelao(calc) : painelJogador(calc, true)}</div></div>`}
       <div class="top">${calc.ordem.slice(0, 12).map((c) => `<span style="--cor:${c.mt.cor}">${c.foraEm != null ? "✖" : `${c.pos}º`} ${icone(c.mt)} ${esc(c.nomeCav)} <b>${c.total}</b></span>`).join("")}</div></div>`;
     return;
   }
@@ -766,7 +851,7 @@ function render() {
   let corpo = "";
   const tr = calc.run.est === "corre" ? (calc.n === 8 || calc.run.t < 8 ? TRECHOS[calc.run.t] : null) : null;
   const narra = tr && !calc.def.nomesTrechos ? `<section class="card narra"><b>📣 ${esc(tr.nome)}</b><p>${esc(tr.leia)}</p></section>` : "";
-  if (st.aba === "pista") corpo = `<p class="status">${statusLinha(calc)}</p>${narra}${cartaoAtaque(calc)}${mapa(calc)}${pista(calc)}${painelJogador(calc)}${painelMestre(calc)}${painelApostas(calc)}`;
+  if (st.aba === "pista") corpo = `<p class="status">${statusLinha(calc)}</p>${narra}${ordemTurnos(calc)}${cartaoAtaque(calc)}${mapa(calc)}${pista(calc)}${painelJogador(calc)}${painelMestre(calc)}${painelApostas(calc)}`;
   else if (st.aba === "placar") corpo = `<p class="status">${statusLinha(calc)}</p>${placar(calc)}`;
   else corpo = abaMestre();
   $("#app").innerHTML = `<header class="topo"><h1>🦖 Corrida de Dinossauros</h1>
@@ -788,6 +873,10 @@ document.addEventListener("click", async (ev) => {
       case "montar": await montar(m); break;
       case "desmontar": await desmontar(); break;
       case "rolar": await rolarMeu(); break;
+      case "rolarini": await rolarIniMeu(); break;
+      case "inipor": await iniPor(m); break;
+      case "digitarini": { const v = document.querySelector(`[data-dgi="${m}"]`)?.value; if (v === "" || isNaN(+v)) OBR.notification?.show?.("Digite a iniciativa total.", "WARNING"); else await iniPor(m, +v); break; }
+      case "comecar": await comecarTrechos(); break;
       case "largada": await largada(); break;
       case "avancar": b.disabled = true; await avancar(); break;
       case "voltar": await voltarTrecho(); break;
@@ -823,7 +912,7 @@ document.addEventListener("click", async (ev) => {
 document.addEventListener("input", (ev) => { if (ev.target.id === "apM") st.apM = ev.target.value; if (ev.target.id === "apV") st.apV = ev.target.value; });
 document.addEventListener("change", async (ev) => {
   const el = ev.target;
-  if (el.dataset.dg || el.dataset.dgch) return; // valor digitado pelo mestre: só vale ao tocar em OK
+  if (el.dataset.dg || el.dataset.dgch || el.dataset.dgi) return; // valor digitado pelo mestre: só vale ao tocar em OK
 
   if (el.id === "apM") st.apM = el.value;
   if (el.id === "apV") st.apV = el.value;
@@ -834,10 +923,15 @@ document.addEventListener("change", async (ev) => {
     else if (el.dataset.campo === "mapa") { const v = el.value.trim(); await salvarMesa((mesa) => { if (/^https:\/\//.test(v)) mesa.mapa = v; else delete mesa.mapa; }); }
     else if (el.dataset.campo === "nome") await salvarEu((eu) => { eu.nome = el.value.trim().slice(0, 30) || st.eu.nome; });
     else if (el.dataset.campo === "mod") await salvarEu((eu) => { eu.mod = Math.max(-5, Math.min(20, +el.value || 0)); });
+    else if (el.dataset.campo === "iniB") await salvarEu((eu) => { eu.iniB = Math.max(-5, Math.min(15, +el.value || 0)); });
   } catch (e) { console.error(e); }
   render();
 });
-document.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && ev.target.dataset?.dg) document.querySelector(`[data-acao=digitar][data-m="${ev.target.dataset.dg}"]`)?.click(); });
+document.addEventListener("keydown", (ev) => {
+  if (ev.key !== "Enter") return;
+  if (ev.target.dataset?.dg) document.querySelector(`[data-acao=digitar][data-m="${ev.target.dataset.dg}"]`)?.click();
+  if (ev.target.dataset?.dgi) document.querySelector(`[data-acao=digitarini][data-m="${ev.target.dataset.dgi}"]`)?.click();
+});
 // Ao sair de um campo, redesenha depois: se redesenhasse na hora, o botão clicado logo em seguida sumiria antes do clique.
 document.addEventListener("focusout", (ev) => { if (ev.relatedTarget?.closest?.("[data-acao]")) return; setTimeout(() => { if (st.rendPendente) render(); }, 250); });
 document.addEventListener("submit", async (ev) => {
@@ -859,8 +953,8 @@ async function sincronizarFicha() {
     if (!f) { st.fichaMsg = "sem"; render(); return; }
     st.ficha = f;
     const atual = (await OBR.room.getMetadata())[kJog(st.eu.id)] || {};
-    if ((f.mod != null && atual.mod !== f.mod) || (f.nome && atual.nome !== f.nome)) {
-      await salvarEu((eu) => { if (f.mod != null) eu.mod = f.mod; if (f.nome) eu.nome = f.nome; });
+    if ((f.mod != null && atual.mod !== f.mod) || (f.nome && atual.nome !== f.nome) || (f.ini != null && atual.iniB !== f.ini)) {
+      await salvarEu((eu) => { if (f.mod != null) eu.mod = f.mod; if (f.nome) eu.nome = f.nome; if (f.ini != null) eu.iniB = f.ini; });
     }
     render();
   } catch (e) { console.warn("[Corrida] ficha", e); st.fichaMsg = "erro"; render(); }
