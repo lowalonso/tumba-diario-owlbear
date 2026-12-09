@@ -1,5 +1,5 @@
 // Regras da corrida, sem Owlbear: dá para testar no Node.
-import { TIPOS, MONTARIAS, CORRIDAS, TRECHOS, K_MESA, ID, ESPECIE_INFO, MAX_JOGADORES, IMG_COMMONS } from "./dados.js?v=1.0.16";
+import { TIPOS, MONTARIAS, CORRIDAS, TRECHOS, K_MESA, ID, ESPECIE_INFO, MAX_JOGADORES, IMG_COMMONS } from "./dados.js?v=1.0.17";
 
 export const d20 = () => {
   const a = new Uint32Array(1);
@@ -57,7 +57,7 @@ export function especie(m) {
 }
 // Imagens que já vêm com a extensão (pasta img/), por montaria ou por espécie.
 const IMG_EMBUTIDAS = new Set(["tiranossauro", "alossauro", "triceratopo", "deinonico", "hadrossauro", "dimetrodonte", "anquilossauro", "estegossauro", "zongo", "trovao", "marcadorsal", "esmaga", "pestinha", "honker", "escotilhas", "mandibula", "ubtao", "chifre", "rocha", "brasa", "tesouro", "grung", "casco", "suculenta", "placa", "banana", "bico", "sopro", "princesa", "garra", "faisca", "almumit"]);
-export const IMG_PADRAO = (k) => (IMG_EMBUTIDAS.has(k) ? new URL(`./img/${k}.png?v=1.0.16`, import.meta.url).href : "");
+export const IMG_PADRAO = (k) => (IMG_EMBUTIDAS.has(k) ? new URL(`./img/${k}.png?v=1.0.17`, import.meta.url).href : "");
 const norm = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 /** Casa uma lista de imagens ({nome, url}) pelo nome do arquivo: primeiro o nome de uma montaria, depois a espécie. */
 export function casarImagens(imgs, mesa = {}) {
@@ -186,10 +186,14 @@ export function textoRolagem(r) {
   return `${partes} = ${r.total} vs CD ${r.cd}: ${res}, +${r.ganho} pés`;
 }
 
-/** Pares que podem se atacar (prova livre): somas a até 15 uma da outra no fim do trecho. */
+/** Posição no começo do trecho t (antes de qualquer rolagem dele), para a distância não mudar quando alguém rola primeiro. */
+const posInicio = (c, t) => c.trechos.slice(0, t).reduce((s, x) => s + (x?.ganho || 0), 0);
+/** Pares que podem se atacar (prova livre): a até 15 pés um do outro no começo do trecho atual. */
 export function alvosPerto(calc, c) {
   if (!calc.combate) return [];
-  return calc.correndo.filter((o) => o !== c && o.foraEm == null && c.foraEm == null && Math.abs(o.total - c.total) <= 15);
+  const t = calc.run.est === "corre" ? calc.run.t : calc.n;
+  const p = posInicio(c, t);
+  return calc.correndo.filter((o) => o !== c && o.foraEm == null && c.foraEm == null && Math.abs(posInicio(o, t) - p) <= 15);
 }
 
 /** Chance de vitória de cada corredor, simulando a corrida (para as odds das apostas). */
