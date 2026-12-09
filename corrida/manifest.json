@@ -1,9 +1,9 @@
 {
   "name": "Corrida de Dinossauros",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "manifest_version": 1,
   "author": "lowalonso",
-  "description": "Corrida de dinossauros de Porto Nyanzaru (Tumba da Aniquilação): montarias, rolagens de Adestrar Animais, apostas, ataques e a pista com os dinossauros andando.",
+  "description": "Corrida de dinossauros de Porto Nyanzaru: montarias, rolagens, apostas, ataques e a pista ao vivo.",
   "homepage_url": "https://github.com/lowalonso/tumba-diario-owlbear/tree/main/corrida",
   "icon": "/tumba-diario-owlbear/corrida/icon.svg",
   "action": {
