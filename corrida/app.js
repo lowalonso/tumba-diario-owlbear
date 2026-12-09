@@ -1,10 +1,10 @@
 import OBR from "https://esm.sh/@owlbear-rodeo/sdk@3";
-import { ROTA, PONTOS, MAPA_PROP, K_MESA, kJog, CANAL_LOG, CANAL_TELAO, MODAL_ID, MAX_CORREDORES, TIPOS, MONTARIAS, TRECHOS, PREMIOS } from "./dados.js?v=1.0.5";
+import { ROTA, PONTOS, MAPA_PROP, K_MESA, kJog, CANAL_LOG, CANAL_TELAO, MODAL_ID, MAX_CORREDORES, TIPOS, MONTARIAS, TRECHOS, PREMIOS } from "./dados.js?v=1.0.6";
 import {
   d20, rolarDados, lerSala, runVazio, listaCorridas, corridaDef, montaria, calcular, chaveRun,
   avaliar, rolagemAuto, ESPECIES, casarImagens, desvCombate, motivoDesv, textoRolagem, alvosPerto, chances, odd, oddTxt, resultadoApostas,
-} from "./logica.js?v=1.0.5";
-import { rolarTeste, lerFicha, rolarNotacao } from "./dados3d.js?v=1.0.5";
+} from "./logica.js?v=1.0.6";
+import { rolarTeste, lerFicha, rolarNotacao } from "./dados3d.js?v=1.0.6";
 
 const q = new URLSearchParams(location.search);
 const TELAO = q.has("telao");
@@ -386,7 +386,7 @@ async function escolherImagens(esp) {
   const imgs = await OBR.assets.downloadImages(!esp);
   if (!imgs?.length) return;
   const lista = imgs.map((i) => ({ nome: i.name || "", url: i.image?.url })).filter((i) => i.url);
-  const novo = esp ? { [esp]: lista[0].url } : casarImagens(lista);
+  const novo = esp ? { [esp]: lista[0].url } : casarImagens(lista, st.mesa);
   const n = Object.keys(novo).length;
   if (!n) { OBR.notification?.show?.("Corrida: não reconheci nenhum dinossauro pelo nome das imagens. Use o botão de cada espécie.", "WARNING"); return; }
   await salvarMesa((mesa) => { mesa.imgs = { ...(mesa.imgs || {}), ...novo }; });
@@ -397,7 +397,7 @@ function cartaoImagens() {
   const linhas = Object.entries(ESPECIES).map(([k, e]) => `<div class="esp">${imgs[k] ? `<img src="${esc(imgs[k])}" alt="">` : `<span class="sem">?</span>`}<b>${e.nome}</b>
     <button class="btn mini" data-acao="img-esp" data-e="${k}">${imgs[k] ? "Trocar" : "Escolher"}</button>${imgs[k] ? `<button class="btn mini" data-acao="img-tirar" data-e="${k}">✕</button>` : ""}</div>`).join("");
   return `<section class="card"><h3>🦖 Imagens dos dinossauros</h3>
-    <p class="dica">Suba as imagens no Owlbear e escolha todas de uma vez: reconheço a espécie pelo nome do arquivo (Tyrannosaurus, Allosaurus, Triceratops, Deinonychus, Ankylosaurus, Stegosaurus…). Sem imagem, fica o emoji.</p>
+    <p class="dica">Suba as imagens no Owlbear e escolha todas de uma vez: reconheço pelo nome da imagem: o nome de um dinossauro da corrida (Zongo, Trovão da Montanha…) vale só para ele, e o nome da espécie (Tiranossauro, Alossauro, Tricerátopo…) vale para todos daquela espécie. Sem imagem, fica o emoji.</p>
     <button class="btn" data-acao="img-todas">Escolher imagens do Owlbear</button>
     <div class="esps">${linhas}</div></section>`;
 }

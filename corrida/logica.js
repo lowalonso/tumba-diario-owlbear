@@ -1,5 +1,5 @@
 // Regras da corrida, sem Owlbear: dá para testar no Node.
-import { TIPOS, MONTARIAS, CORRIDAS, TRECHOS, K_MESA, ID } from "./dados.js?v=1.0.5";
+import { TIPOS, MONTARIAS, CORRIDAS, TRECHOS, K_MESA, ID } from "./dados.js?v=1.0.6";
 
 export const d20 = () => {
   const a = new Uint32Array(1);
@@ -37,7 +37,7 @@ export const montaria = (mesa, id) => {
 
 /** Espécies com imagem própria (a chave casa com o nome do arquivo escolhido no Owlbear). */
 export const ESPECIES = {
-  tiranossauro: { nome: "Tiranossauro", re: /tyranno|t-?rex|tiranos/i },
+  tiranossauro: { nome: "Tiranossauro", re: /tyranno|t.?rex|tiranos/i },
   alossauro: { nome: "Alossauro", re: /allosaur|alossaur/i },
   triceratopo: { nome: "Tricerátopo", re: /tricer/i },
   deinonico: { nome: "Deinônico", re: /deinon|raptor/i },
@@ -52,10 +52,17 @@ export function especie(m) {
   for (const k of ["anquilossauro", "estegossauro"]) if (ESPECIES[k].re.test(txt)) return k;
   return m.tipo === "outro" ? "anquilossauro" : m.tipo;
 }
-/** Casa uma lista de imagens ({nome, url}) com as espécies pelo nome do arquivo. */
-export function casarImagens(imgs) {
+const norm = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+/** Casa uma lista de imagens ({nome, url}) pelo nome do arquivo: primeiro o nome de uma montaria, depois a espécie. */
+export function casarImagens(imgs, mesa = {}) {
   const out = {};
-  for (const { nome, url } of imgs) for (const [k, e] of Object.entries(ESPECIES)) if (!out[k] && e.re.test(nome)) { out[k] = url; break; }
+  const monts = { ...MONTARIAS, ...(mesa.montExtra || {}) };
+  for (const { nome, url } of imgs) {
+    const n = norm(nome);
+    const mid = Object.keys(monts).find((id) => norm(monts[id].nome) === n || id === n);
+    if (mid) { out[mid] = url; continue; }
+    for (const [k, e] of Object.entries(ESPECIES)) if (!out[k] && (e.re.test(n) || norm(e.nome) === n)) { out[k] = url; break; }
+  }
   return out;
 }
 export const nomesTrechos = (def) => Array.from({ length: def.trechos || 8 }, (_, i) => def.nomesTrechos?.[i] || TRECHOS[i]?.nome || `Trecho ${i + 1}`);

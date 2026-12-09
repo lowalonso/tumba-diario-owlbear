@@ -224,7 +224,7 @@ body.modo-telao { background: #11131c; }
 .dado-tela.pronto.ok .dt-txt { color: var(--jade); }
 .dado-tela.pronto.erro .dt-txt { color: var(--bad); }
 .ico.foto { background: radial-gradient(circle at 50% 45%, #f4ead2, #cdbb8f); overflow: hidden; border-color: var(--cor); }
-.ico.foto img { width: 130%; height: 130%; object-fit: contain; transform: rotate(90deg); }
+.ico.foto img { width: 118%; height: 118%; object-fit: contain; transform: scaleX(-1); }
 .ico.p { width: 22px; height: 22px; vertical-align: middle; }
 .esps { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
 .esp { display: flex; align-items: center; gap: 6px; padding: 4px; border: 1px solid var(--border); border-radius: 8px; }
