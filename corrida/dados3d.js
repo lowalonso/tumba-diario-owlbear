@@ -1,6 +1,6 @@
 // Rolagens pelo Dice+ (dados 3D na mesa). Sem o Dice+ na sala, sorteia aqui mesmo.
 import OBR from "https://esm.sh/@owlbear-rodeo/sdk@3";
-import { d20, rolarDados } from "./logica.js?v=1.0.20";
+import { d20, rolarDados } from "./logica.js?v=1.0.21";
 
 const SOURCE = "tumba-corrida";
 const pendentes = new Map();
@@ -69,7 +69,8 @@ function iniciativaDaFicha(f) {
   const num = (v) => (typeof v === "number" ? v : typeof v?.mod === "number" ? v.mod : typeof v?.modifier === "number" ? v.modifier : typeof v?.value === "number" ? v.value : null);
   let ini = num(f.initiative);
   if (ini != null) return ini;
-  const lista = [...(Array.isArray(f.attributes) ? f.attributes : []), ...(Array.isArray(f.skills) ? f.skills : []), ...(Array.isArray(f.abilities) ? f.abilities : [])];
+  // no parser do DiceCloud a iniciativa vem em modifiers: [{ key: "initiative", value }]
+  const lista = [...(Array.isArray(f.modifiers) ? f.modifiers : []), ...(Array.isArray(f.attributes) ? f.attributes : []), ...(Array.isArray(f.skills) ? f.skills : []), ...(Array.isArray(f.abilities) ? f.abilities : [])];
   const i = lista.find((x) => /initiative|iniciativa/i.test(`${x.key || ""} ${x.name || ""}`));
   if (i && (ini = num(i.mod ?? i.modifier ?? i.value)) != null) return ini;
   const d = lista.find((x) => /^dex|destreza/i.test(`${x.key || ""} ${x.name || ""}`)) || f.abilities?.dexterity || f.dexterity;
