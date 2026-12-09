@@ -1,6 +1,6 @@
 // Rolagens pelo Dice+ (dados 3D na mesa). Sem o Dice+ na sala, sorteia aqui mesmo.
 import OBR from "https://esm.sh/@owlbear-rodeo/sdk@3";
-import { d20 } from "./logica.js?v=1.0.2";
+import { d20, rolarDados } from "./logica.js?v=1.0.3";
 
 const SOURCE = "tumba-corrida";
 const pendentes = new Map();
@@ -14,7 +14,9 @@ function iniciar() {
     if (!p) return;
     livresEm = Date.now() + 1800;
     clearTimeout(p.timer); pendentes.delete(e.data.rollId);
-    const ds = (e.data.result?.groups || []).filter((g) => g.diceType === "d20").flatMap((g) => g.dice || []).map((x) => x.value).filter(Number.isFinite);
+    const r = e.data.result || {};
+    if (p.bruto) return p.resolve(r);
+    const ds = (r.groups || []).filter((g) => g.diceType === "d20").flatMap((g) => g.dice || []).map((x) => x.value).filter(Number.isFinite);
     p.resolve(ds.length ? ds : null);
   });
   OBR.broadcast.onMessage(`${SOURCE}/roll-error`, (e) => {
@@ -72,4 +74,34 @@ export async function lerFicha() {
   const ficha = dc.parseCreature(JSON.parse(await dc.fetchCreatureText(id, cfg)));
   const ah = (ficha.skills || []).find((s) => /animal ?handling|adestrar|lidar com animais/i.test(`${s.key} ${s.name}`));
   return { nome: ficha.name || "", mod: ah ? ah.mod : null, vant: ah?.advantage > 0 };
+}
+
+/** Rola uma notação qualquer (ex.: "1d20+6", "2d12+3"). Devolve { total, d20, txt }. */
+export async function rolarNotacao(notacao) {
+  iniciar();
+  if (OBR.isAvailable && (await temDicePlus())) {
+    const espera = livresEm - Date.now();
+    if (espera > 0) await new Promise((r) => setTimeout(r, espera));
+    const r = await new Promise((resolve) => {
+      const rollId = crypto.randomUUID();
+      const timer = setTimeout(() => { if (pendentes.delete(rollId)) resolve(null); }, 30000);
+      const enviar = () => Promise.all([OBR.player.getId(), OBR.player.getName()]).then(([playerId, playerName]) =>
+        OBR.broadcast.sendMessage("dice-plus/roll-request", {
+          rollId, playerId, playerName, rollTarget: "everyone", diceNotation: notacao,
+          showResults: false, timestamp: Date.now(), source: SOURCE,
+        }, { destination: "ALL" }));
+      pendentes.set(rollId, { timer, resolve, enviar, tentativas: 0, bruto: true });
+      enviar();
+    });
+    if (r && Number.isFinite(r.totalValue)) {
+      const v = (r.groups || []).filter((g) => g.diceType === "d20").flatMap((g) => g.dice || [])[0]?.value ?? null;
+      const resumo = String(r.rollSummary || "");
+      const corte = resumo.lastIndexOf(" = ");
+      return { total: r.totalValue, d20: v, txt: corte > 0 ? resumo.slice(0, corte) : resumo || notacao };
+    }
+  }
+  const m = /^(\d+)d20([+-]\d+)?$/.exec(notacao);
+  if (m) { const v = d20(); return { total: v + +(m[2] || 0), d20: v, txt: `[${v}]${m[2] || ""}` }; }
+  const r = rolarDados(notacao);
+  return { total: r.total, d20: null, txt: r.txt };
 }

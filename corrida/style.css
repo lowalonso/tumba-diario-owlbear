@@ -179,3 +179,25 @@ body.modo-telao { background: #11131c; }
 .selo { align-self: flex-start; }
 .telao .lado > div > .card, .telao .lado > div > .btn { margin-top: 10px; }
 .telao .card.eu .modos { margin-top: 6px; }
+.ataque { padding: 8px 10px; }
+.ataque.ok { border-color: #ff8a8a88; background: rgba(255,138,138,.08); }
+.ataque.erro { border-color: var(--border); }
+.atq-l, .atq-r { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.atq-r { margin-top: 6px; font-size: 13px; }
+.atq-r .dado { background: var(--surface-3); border-radius: 6px; padding: 1px 6px; font-weight: 800; }
+.veredito { font-size: 14px; }
+.ataque.ok .veredito { color: var(--bad); }
+.ataque.erro .veredito { color: var(--muted); }
+.dano { color: var(--bad); font-weight: 800; font-size: 15px; }
+.barra { position: relative; margin-top: 6px; height: 18px; border-radius: 6px; background: var(--surface-3); overflow: hidden; }
+.barra i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #d9534f, #e8a33a); transition: width .8s; }
+.barra span { position: relative; font-size: 11px; font-weight: 700; padding-left: 6px; line-height: 18px; }
+.atk { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--border); flex-direction: column; align-items: stretch; }
+.atk-t { margin: 0 0 4px; font-weight: 700; }
+.btn.alvo { display: flex; align-items: center; gap: 6px; text-align: left; border-color: #ff8a8a66; }
+.btn.alvo small { margin-left: auto; }
+.btn.atacar { color: var(--bad); border-color: #ff8a8a66; }
+.alvos { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; width: 100%; }
+.feito { color: var(--faint); font-size: 11px; }
+.pvb { font-size: 10px; color: var(--jade); background: #0009; border-radius: 6px; padding: 0 4px; }
+.pvb.baixo { color: var(--bad); }

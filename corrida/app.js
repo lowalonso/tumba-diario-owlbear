@@ -1,10 +1,10 @@
 import OBR from "https://esm.sh/@owlbear-rodeo/sdk@3";
-import { ROTA, PONTOS, MAPA_PROP, K_MESA, kJog, CANAL_LOG, CANAL_TELAO, MODAL_ID, MAX_CORREDORES, TIPOS, MONTARIAS, TRECHOS, PREMIOS } from "./dados.js?v=1.0.2";
+import { ROTA, PONTOS, MAPA_PROP, K_MESA, kJog, CANAL_LOG, CANAL_TELAO, MODAL_ID, MAX_CORREDORES, TIPOS, MONTARIAS, TRECHOS, PREMIOS } from "./dados.js?v=1.0.3";
 import {
   d20, rolarDados, lerSala, runVazio, listaCorridas, corridaDef, montaria, calcular, chaveRun,
   avaliar, rolagemAuto, textoRolagem, alvosPerto, chances, odd, oddTxt, resultadoApostas,
-} from "./logica.js?v=1.0.2";
-import { rolarTeste, lerFicha } from "./dados3d.js?v=1.0.2";
+} from "./logica.js?v=1.0.3";
+import { rolarTeste, lerFicha, rolarNotacao } from "./dados3d.js?v=1.0.3";
 
 const q = new URLSearchParams(location.search);
 const TELAO = q.has("telao");
@@ -215,28 +215,45 @@ async function mudarPV(mid, dv) {
   });
 }
 async function atacar(de, alvo) {
+  if (st.ocupado) return;
   const id = verId();
   const calc = calcular(st.mesa, st.jog, id);
   const A = calc.corredores.find((c) => c.mid === de), B = calc.corredores.find((c) => c.mid === alvo);
   if (!A || !B) return;
-  const d = d20(), tot = d + A.mt.t.atk;
-  const acertou = d === 20 || (d !== 1 && tot >= B.mt.t.ca);
-  let dano = 0;
-  if (acertou) {
-    dano = rolarDados(A.mt.t.dano).total;
-    if (d === 20) dano += rolarDados(A.mt.t.dano.replace(/[+-]\d+$/, "")).total;
-  }
-  let pvFinal = B.pv;
-  await salvarMesa((mesa) => {
-    const r = run(mesa, id);
-    (r.atkT ||= {})[de] = r.t;
-    const mt = montaria(mesa, alvo);
-    if (acertou) r.pv[alvo] = pvFinal = Math.max(0, (r.pv[alvo] ?? mt.t.pv) - dano);
-  });
-  st.ataque = null;
-  const quem = A.nomeCav ? `${A.nomeCav} (${A.mt.nome})` : A.mt.nome;
-  logar({ kind: "resultado", res: acertou ? (d === 20 ? "critico" : "acerto") : "erro", character: quem, label: `${A.mt.t.arma} em ${B.mt.nome}`,
-    sub: acertou ? `ataque ${tot} vs CA ${B.mt.t.ca} · ${B.mt.nome} fica com ${pvFinal}/${B.pvMax} PV${pvFinal <= B.pvMax / 2 ? " (desvantagem nos testes)" : ""}` : `ataque ${tot} vs CA ${B.mt.t.ca}`, total: acertou ? dano : tot });
+  st.ocupado = true; st.ataque = null; render();
+  try {
+    const atq = await rolarNotacao(`1d20+${A.mt.t.atk}`);
+    const nat = atq.d20 ?? atq.total - A.mt.t.atk;
+    const critico = nat === 20;
+    const acertou = critico || (nat !== 1 && atq.total >= B.mt.t.ca);
+    let dano = 0, danoTxt = "";
+    if (acertou) {
+      const notacao = critico ? A.mt.t.dano.replace(/^(\d+)d/, (_, q) => `${q * 2}d`) : A.mt.t.dano;
+      const d = await rolarNotacao(notacao);
+      dano = d.total; danoTxt = `${notacao}: ${d.txt}`;
+    }
+    let pvFinal = B.pv;
+    await salvarMesa((mesa) => {
+      const r = run(mesa, id);
+      (r.atkT ||= {})[de] = r.t;
+      const mt = montaria(mesa, alvo);
+      if (acertou) r.pv[alvo] = pvFinal = Math.max(0, (r.pv[alvo] ?? mt.t.pv) - dano);
+      r.ult = { de, alvo, nat, tot: atq.total, ca: B.mt.t.ca, ok: acertou ? (critico ? 2 : 1) : 0, dano, pv: pvFinal, max: B.pvMax, t: r.t, at: Date.now() };
+    });
+    const quem = A.nomeCav ? `${A.nomeCav} (${A.mt.nome})` : A.mt.nome;
+    logar({ kind: "resultado", res: acertou ? (critico ? "critico" : "acerto") : "erro", character: quem, label: `${A.mt.t.arma} em ${B.mt.nome}`,
+      sub: acertou ? `ataque ${atq.total} vs CA ${B.mt.t.ca} · ${danoTxt} · ${B.mt.nome} fica com ${pvFinal}/${B.pvMax} PV${pvFinal <= B.pvMax / 2 ? " (desvantagem nos testes)" : ""}` : `ataque ${atq.total} (${atq.txt}) vs CA ${B.mt.t.ca}`, total: acertou ? dano : atq.total });
+  } finally { st.ocupado = false; }
+}
+function cartaoAtaque(calc) {
+  const u = calc.run.ult;
+  if (!u || !calc.combate || u.t !== calc.run.t || Date.now() - u.at > 10 * 60000) return "";
+  const A = calc.corredores.find((c) => c.mid === u.de), B = calc.corredores.find((c) => c.mid === u.alvo);
+  if (!A || !B) return "";
+  const res = u.ok === 2 ? "CRÍTICO!" : u.ok ? "ACERTOU" : "ERROU";
+  return `<section class="card ataque ${u.ok ? "ok" : "erro"}"><div class="atq-l">${icone(A.mt)} <b>${esc(A.mt.nome)}</b> <span>${esc(A.mt.t.arma)} em</span> ${icone(B.mt)} <b>${esc(B.mt.nome)}</b></div>
+    <div class="atq-r"><span class="dado">🎲 ${u.nat}</span> <span>${sinal(A.mt.t.atk)} = <b>${u.tot}</b> vs CA ${u.ca}</span> <b class="veredito">${res}</b>${u.ok ? ` <span class="dano">−${u.dano} PV</span>` : ""}</div>
+    ${u.ok ? `<div class="barra"><i style="width:${Math.round((u.pv / u.max) * 100)}%"></i><span>${esc(B.mt.nome)}: ${u.pv}/${u.max} PV${u.pv <= u.max / 2 ? " · desvantagem nos testes" : ""}</span></div>` : ""}</section>`;
 }
 async function alternarAtaques() {
   const id = verId();
@@ -371,7 +388,7 @@ function pista(calc, grande = false) {
     return `<div class="raia${fora ? " fora" : ""}${eu ? " eu" : ""}" style="--cor:${c.mt.cor}">
       <span class="rot">${esc(c.nomeCav)} · ${esc(c.mt.nome)}</span>
       <div class="corredor" style="left:${pct}%;transform:translateX(-${pct}%)" title="${esc(c.nomeCav)} com ${esc(c.mt.nome)}: ${c.total} pés">
-        ${icone(c.mt)}<b>${fora ? (c.motivo === "louco" ? "💥" : "✖") : c.total}</b>${c.pos === 1 && !fora && c.total > 0 ? "<i>👑</i>" : ""}
+        ${icone(c.mt)}<b>${fora ? (c.motivo === "louco" ? "💥" : "✖") : c.total}</b>${calc.combate ? `<small class="pvb${c.pv <= c.pvMax / 2 ? " baixo" : ""}">❤ ${c.pv}</small>` : ""}${c.pos === 1 && !fora && c.total > 0 ? "<i>👑</i>" : ""}
       </div></div>`;
   }).join("");
   return `<div class="pista${grande ? " grande" : ""}">
@@ -429,7 +446,7 @@ function blocoAtaque(c, calc) {
   const t = c.mt.t;
   if (calc.run.atkT?.[c.mid] === calc.run.t) return `<p class="dica">⚔ Seu dinossauro já atacou neste trecho.</p>`;
   if (!alvos.length) return `<p class="dica">⚔ Nenhum dinossauro a até 15 pés para atacar.</p>`;
-  return `<div class="atk"><span>⚔ ${esc(t.arma)} (${sinal(t.atk)}, ${t.dano}) em:</span>${alvos.map((o) => `<button class="btn mini" data-acao="atacar" data-m="${c.mid}" data-alvo="${o.mid}">${o.mt.icone} ${esc(o.mt.nome)} <small>CA ${o.mt.t.ca}</small></button>`).join("")}</div>`;
+  return `<div class="atk"><p class="atk-t">⚔ Atacar com ${esc(t.arma)} (${sinal(t.atk)} para acertar, ${t.dano} de dano). Escolha o alvo:</p>${alvos.map((o) => `<button class="btn alvo" data-acao="atacar" data-m="${c.mid}" data-alvo="${o.mid}" ${st.ocupado ? "disabled" : ""}>🎯 ${o.mt.icone} <b>${esc(o.mt.nome)}</b> <small>CA ${o.mt.t.ca} · ${o.pv}/${o.pvMax} PV</small></button>`).join("")}</div>`;
 }
 
 function cartaoMontaria(c, calc, { escolha = false } = {}) {
@@ -548,8 +565,8 @@ function linhaMestre(c, calc) {
   const pv = calc.combate ? `<span class="pv${c.pv <= c.pvMax / 2 ? " baixo" : ""}"><button class="b" data-acao="pv" data-v="-1" data-m="${c.mid}">−</button>${c.pv}/${c.pvMax}<button class="b" data-acao="pv" data-v="1" data-m="${c.mid}">+</button></span>` : "";
   const atq = calc.combate && r.est === "corre" && !fora && alvos.length
     ? (st.ataque === c.mid
-      ? `<span class="alvos">${alvos.map((o) => `<button class="b" data-acao="atacar" data-m="${c.mid}" data-alvo="${o.mid}">⚔ ${esc(o.mt.nome)}</button>`).join("")}<button class="b" data-acao="ataque-cancela">×</button></span>`
-      : `<button class="b" data-acao="ataque" data-m="${c.mid}" title="Pode atacar: ${esc(alvos.map((o) => o.mt.nome).join(", "))}">⚔</button>`)
+      ? `<span class="alvos"><small>Alvo:</small>${alvos.map((o) => `<button class="btn mini alvo" data-acao="atacar" data-m="${c.mid}" data-alvo="${o.mid}">🎯 ${esc(o.mt.nome)} <small>CA ${o.mt.t.ca} · ${o.pv} PV</small></button>`).join("")}<button class="b" data-acao="ataque-cancela" title="Cancelar">×</button></span>`
+      : (r.atkT?.[c.mid] === r.t ? `<span class="mini feito">⚔ já atacou</span>` : `<button class="btn mini atacar" data-acao="ataque" data-m="${c.mid}" title="Pode atacar: ${esc(alvos.map((o) => o.mt.nome).join(", "))}">⚔ Atacar</button>`))
     : "";
   return `<div class="lm${fora ? " inativo" : ""}" style="--cor:${c.mt.cor}">${icone(c.mt)}
     <div class="info"><b>${esc(c.nomeCav)}</b><small>${esc(c.mt.nome)} · ${sinal(c.mod)} · ${c.total} pés</small></div>
@@ -624,7 +641,7 @@ function render() {
   const calc = calcular(st.mesa, st.jog, id);
   if (TELAO) {
     $("#app").innerHTML = `<div class="telao"><header><h1>🏁 ${esc(calc.def.nome)}</h1><div>${statusLinha(calc)}</div><button class="btn mini" data-acao="fechar">Fechar</button></header>
-      ${calc.run.est === "corre" && TRECHOS[calc.run.t] ? `<p class="narra-t">📣 <b>${esc(TRECHOS[calc.run.t].nome)}:</b> ${esc(TRECHOS[calc.run.t].leia)}</p>` : ""}<div class="lado">${mapa(calc, true)}<div>${pista(calc, true)}${st.eu.gm ? botoesTelao(calc) : painelJogador(calc, true)}</div></div>
+      ${calc.run.est === "corre" && TRECHOS[calc.run.t] ? `<p class="narra-t">📣 <b>${esc(TRECHOS[calc.run.t].nome)}:</b> ${esc(TRECHOS[calc.run.t].leia)}</p>` : ""}<div class="lado">${mapa(calc, true)}<div>${cartaoAtaque(calc)}${pista(calc, true)}${st.eu.gm ? botoesTelao(calc) : painelJogador(calc, true)}</div></div>
       <div class="top">${calc.ordem.slice(0, 12).map((c) => `<span style="--cor:${c.mt.cor}">${c.foraEm != null ? "✖" : `${c.pos}º`} ${icone(c.mt)} ${esc(c.nomeCav)} <b>${c.total}</b></span>`).join("")}</div></div>`;
     return;
   }
@@ -634,7 +651,7 @@ function render() {
   let corpo = "";
   const tr = calc.run.est === "corre" ? (calc.n === 8 || calc.run.t < 8 ? TRECHOS[calc.run.t] : null) : null;
   const narra = tr && !calc.def.nomesTrechos ? `<section class="card narra"><b>📣 ${esc(tr.nome)}</b><p>${esc(tr.leia)}</p></section>` : "";
-  if (st.aba === "pista") corpo = `<p class="status">${statusLinha(calc)}</p>${narra}${mapa(calc)}${pista(calc)}${painelJogador(calc)}${painelMestre(calc)}${painelApostas(calc)}`;
+  if (st.aba === "pista") corpo = `<p class="status">${statusLinha(calc)}</p>${narra}${cartaoAtaque(calc)}${mapa(calc)}${pista(calc)}${painelJogador(calc)}${painelMestre(calc)}${painelApostas(calc)}`;
   else if (st.aba === "placar") corpo = `<p class="status">${statusLinha(calc)}</p>${placar(calc)}`;
   else corpo = abaMestre();
   $("#app").innerHTML = `<header class="topo"><h1>🦖 Corrida de Dinossauros</h1>
