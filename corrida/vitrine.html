@@ -4,14 +4,14 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Corrida de Dinossauros · vitrine dos cartões</title>
-    <link rel="stylesheet" href="./style.css?v=1.0.15" />
+    <link rel="stylesheet" href="./style.css?v=1.0.16" />
     <style>body { padding: 16px; } h2 { margin: 18px 0 8px; } .monts.grade { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }</style>
   </head>
   <body class="modo-telao">
     <div id="app"></div>
     <script type="module">
-      import { CORRIDAS } from "./dados.js?v=1.0.15";
-      import { montaria, atributos, ESPECIES } from "./logica.js?v=1.0.15";
+      import { CORRIDAS } from "./dados.js?v=1.0.16";
+      import { montaria, atributos, ESPECIES } from "./logica.js?v=1.0.16";
       const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
       const barras = (mt) => { const a = atributos(mt); return `<div class="trunfo">${[["vel", "Velocidade"], ["atk", "Ataque"], ["def", "Defesa"]].map(([k, nm]) => `<div class="tb"><span>${nm}</span><i><b class="tb-${k}" style="width:${Math.round(a[k] * 100)}%"></b></i></div>`).join("")}</div>`; };
       const guiar = (t) => (t.cd >= 15 ? `<span class="tag dif">difícil de guiar</span>` : t.cd <= 10 ? `<span class="tag fac">fácil de guiar</span>` : `<span class="tag">guia normal</span>`);

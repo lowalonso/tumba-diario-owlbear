@@ -1,6 +1,6 @@
 {
   "name": "Corrida de Dinossauros",
-  "version": "1.0.15",
+  "version": "1.0.16",
   "manifest_version": 1,
   "author": "lowalonso",
   "description": "Corrida de dinossauros de Porto Nyanzaru: montarias, rolagens, apostas, ataques e a pista ao vivo.",
@@ -9,9 +9,9 @@
   "action": {
     "title": "Corrida de Dinossauros",
     "icon": "/tumba-diario-owlbear/corrida/icon.svg",
-    "popover": "/tumba-diario-owlbear/corrida/index.html?v=1.0.15",
+    "popover": "/tumba-diario-owlbear/corrida/index.html?v=1.0.16",
     "height": 780,
     "width": 460
   },
-  "background_url": "/tumba-diario-owlbear/corrida/background.html?v=1.0.15"
+  "background_url": "/tumba-diario-owlbear/corrida/background.html?v=1.0.16"
 }

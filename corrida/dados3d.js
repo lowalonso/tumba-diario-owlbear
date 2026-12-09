@@ -1,6 +1,6 @@
 // Rolagens pelo Dice+ (dados 3D na mesa). Sem o Dice+ na sala, sorteia aqui mesmo.
 import OBR from "https://esm.sh/@owlbear-rodeo/sdk@3";
-import { d20, rolarDados } from "./logica.js?v=1.0.15";
+import { d20, rolarDados } from "./logica.js?v=1.0.16";
 
 const SOURCE = "tumba-corrida";
 const pendentes = new Map();
