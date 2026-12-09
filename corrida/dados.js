@@ -39,6 +39,9 @@ export const ESPECIE_INFO = {
   dilofossauro: { patas: 2, curio: [
     "Tem duas cristas finas de osso no alto da cabeça, que usa para se exibir.",
     "Só cospe veneno nas histórias dos bardos: na pista, cospe caroço de manga no cavaleiro do lado."] },
+  espinossauro: { patas: 2, curio: [
+    "É o maior caçador de duas patas já encontrado, maior que o tiranossauro, e tem focinho de crocodilo para pescar.",
+    "Faz qualquer coisa por peixe: um bagre balançado na frente do focinho e ele esquece a pista e o cavaleiro."] },
   utahraptor: { patas: 2, curio: [
     "É o maior dos raptores: do tamanho de um urso-pardo, com uma garra em foice no pé maior que uma adaga.",
     "Só obedece a quem fala com ele em voz baixa: um grito do cavaleiro e ele finge que não ouviu até o próximo trecho."] },
@@ -85,6 +88,7 @@ export const MONTARIAS = {
   marcadorsal: { nome: "Marcadorsal", tipo: "tiranossauro", cav: "Velho Bakari", mod: 3, cor: "#6b4f3a", nota: "PNJ genérico. Tiranossauro na última corrida." },
   rocha: { nome: "Rocha Viva", tipo: "triceratopo", cav: "", mod: 0, estabulo: true, cor: "#7a7f6b", nota: "Tricerátopo do estábulo. Aguenta pancada." },
   sopro: { nome: "Sopro de Vento", tipo: "hadrossauro", cav: "", mod: 0, estabulo: true, cor: "#9fd36b", nota: "Hadrossauro do estábulo. Fácil, mas frágil." },
+  catatau: { ficha: { cd: 16, atk: 6, dano: "1d12+3", ca: 13, pv: 42 }, nome: "Catatau", tipo: "alossauro", esp: "espinossauro", cav: "", mod: 0, estabulo: true, cor: "#b5654a", nota: "Espinossauro do estábulo: enorme, forte e meio desajeitado em terra." },
   almumit: { ficha: { cd: 16, atk: 5, dano: "1d10+3", ca: 13, pv: 36 }, nome: "Al-Mumit (المميت)", tipo: "deinonico", esp: "utahraptor", cav: "", mod: 0, estabulo: true, cor: "#7a3b2e", nota: "Utahraptor do estábulo: um deinônico maior e mais bruto." },
   faisca: { nome: "Faísca", tipo: "deinonico", esp: "dilofossauro", cav: "", mod: 0, estabulo: true, cor: "#f28c28", nota: "Dilofossauro do estábulo, com a mesma ficha de um deinônico." },
 };
@@ -130,6 +134,6 @@ export const PREMIOS = [250, 100, 50];
 
 export const CORRIDAS = [
   { id: "quatro", nome: "1ª prova: quatro patas", livre: false, patas: 4, montarias: ["trovao", "tesouro", "zongo", "ubtao", "grung", "casco", "chifre", "brasa", "placa"], trechos: 8, premios: PREMIOS, desc: "Só quadrúpedes." },
-  { id: "duas", nome: "2ª prova: duas patas", livre: false, patas: 2, montarias: ["esmaga", "banana", "princesa", "pestinha", "bico", "garra", "mandibula", "almumit"], trechos: 8, premios: PREMIOS, desc: "Só bípedes." },
-  { id: "livre", nome: "3ª prova: livre", livre: true, montarias: ["honker", "escotilhas", "suculenta", "marcadorsal", "rocha", "sopro", "faisca", "casco", "chifre", "brasa", "placa", "bico", "garra", "mandibula", "almumit"], trechos: 8, premios: PREMIOS, desc: "Vale tudo: os dinossauros podem se atacar." },
+  { id: "duas", nome: "2ª prova: duas patas", livre: false, patas: 2, montarias: ["esmaga", "banana", "princesa", "pestinha", "bico", "garra", "mandibula", "almumit", "catatau"], trechos: 8, premios: PREMIOS, desc: "Só bípedes." },
+  { id: "livre", nome: "3ª prova: livre", livre: true, montarias: ["honker", "escotilhas", "suculenta", "marcadorsal", "rocha", "sopro", "faisca", "casco", "chifre", "brasa", "placa", "bico", "garra", "mandibula", "almumit", "catatau"], trechos: 8, premios: PREMIOS, desc: "Vale tudo: os dinossauros podem se atacar." },
 ];
