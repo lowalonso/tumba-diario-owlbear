@@ -1,10 +1,10 @@
 import OBR from "https://esm.sh/@owlbear-rodeo/sdk@3";
-import { ROTA, PONTOS, MAPA_PROP, K_MESA, kJog, CANAL_LOG, CANAL_TELAO, MODAL_ID, MAX_CORREDORES, MAX_JOGADORES, IMG_COMMONS, TIPOS, MONTARIAS, TRECHOS, PREMIOS } from "./dados.js?v=1.0.18";
+import { ROTA, PONTOS, MAPA_PROP, K_MESA, kJog, CANAL_LOG, CANAL_TELAO, MODAL_ID, MAX_CORREDORES, MAX_JOGADORES, IMG_COMMONS, TIPOS, MONTARIAS, TRECHOS, PREMIOS } from "./dados.js?v=1.0.19";
 import {
   d20, rolarDados, lerSala, runVazio, listaCorridas, corridaDef, montaria, calcular, chaveRun,
   avaliar, rolagemAuto, atributos, vagasJogadores, ESPECIES, IMG_PADRAO, casarImagens, desvCombate, motivoDesv, textoRolagem, alvosPerto, chances, odd, oddTxt, resultadoApostas,
-} from "./logica.js?v=1.0.18";
-import { rolarTeste, lerFicha, rolarNotacao } from "./dados3d.js?v=1.0.18";
+} from "./logica.js?v=1.0.19";
+import { rolarTeste, lerFicha, rolarNotacao } from "./dados3d.js?v=1.0.19";
 
 const q = new URLSearchParams(location.search);
 const TELAO = q.has("telao");
@@ -582,6 +582,30 @@ function painelJogador(calc, compacto = false) {
   </section>`;
 }
 
+/** O mestre digita o d20 que saiu (se o dado do jogador deu erro). Já é o dado final: vantagem e desvantagem já escolhidas. */
+async function digitarRolagem(mid, v, ch) {
+  if (!(v >= 1 && v <= 20)) { OBR.notification?.show?.("Digite o valor do d20, de 1 a 20.", "WARNING"); return; }
+  const id = verId();
+  await salvarMesa((mesa) => {
+    const calc = calcular(mesa, st.jog, id);
+    const c = calc.corredores.find((x) => x.mid === mid);
+    const r = run(mesa, id);
+    if (c && c.trechos[r.t]?.pendente) (r.rol[mid] ||= {})[r.t] = [v, v, 0, c.mod, ch ? 1 : 0, 0, Date.now()];
+  });
+  const calc = calcular(lerSala(await OBR.room.getMetadata()).mesa, st.jog, id);
+  const c = calc.corredores.find((x) => x.mid === mid);
+  const tr = c?.trechos[calc.run.t];
+  if (tr && !tr.pendente) logar({ character: c.nomeCav, label: `🏁 ${c.mt.nome}, trecho ${calc.run.t + 1} (valor digitado pelo mestre)`, detail: textoRolagem(tr).replace(/ = \d+ vs/, " vs"), total: tr.total });
+}
+/** Quem ainda não rolou neste trecho, com rolar pelo jogador ou digitar o valor. */
+function faltaRolar(calc) {
+  if (calc.run.est !== "corre") return "";
+  if (!calc.pendentes.length) return `<div class="falta ok">✅ Todos rolaram neste trecho.</div>`;
+  const linhas = calc.pendentes.map((c) => `<div class="fr" style="--cor:${c.mt.cor}">${icone(c.mt)}<div class="info"><b>${esc(c.nomeCav || "sem cavaleiro")}</b><small>${esc(c.mt.nome)} · ${c.pid ? "jogador" : "PNJ"} · ${sinal(c.mod)} · CD ${c.mt.t.cd}</small></div>
+    <button class="btn mini" data-acao="rolarpor" data-m="${c.mid}" ${st.ocupado ? "disabled" : ""}>🎲 Rolar por ${c.pid ? "ele" : "PNJ"}</button>
+    <span class="dg"><input type="number" min="1" max="20" placeholder="d20" data-dg="${c.mid}" title="Valor do d20 que saiu (já com vantagem/desvantagem escolhida)"><label class="mini" title="Usou o chicote (vantagem, mas pode enlouquecer)"><input type="checkbox" data-dgch="${c.mid}"> chicote</label><button class="btn mini" data-acao="digitar" data-m="${c.mid}">OK</button></span></div>`).join("");
+  return `<div class="falta"><h4>🎲 Falta rolar (${calc.pendentes.length}) <button class="btn mini" data-acao="rolartodos">Rolar por todos</button></h4>${linhas}<small class="dica">Digite só o d20 que saiu; o modificador e os ajustes do mestre entram sozinhos.</small></div>`;
+}
 function painelMestre(calc) {
   if (!st.eu.gm) return "";
   const r = calc.run;
@@ -598,6 +622,7 @@ function painelMestre(calc) {
   const dica = r.est === "corre" ? (calc.def.dicas?.[r.t] || TRECHOS[r.t]?.dica) : r.est === "fim" ? "Prêmios extras opcionais (Annotated ToA): Chave da Cidade (comida e pousada de graça, vantagem em Carisma por uma semana), Anel de Ubtao (vantagem em Sobrevivência e Adestrar Animais com dinossauros) ou um jantar com um príncipe mercador." : "";
   const linhas = calc.corredores.map((c) => linhaMestre(c, calc)).join("");
   return `<section class="card mestre"><h3>Mestre</h3><div class="botoes">${botoes}</div>
+    ${faltaRolar(calc)}
     ${dica ? `<p class="dica">💡 ${esc(dica)}</p>` : ""}
     <div class="linhas">${linhas}</div></section>`;
 }
@@ -619,8 +644,7 @@ function botoesTelao(calc) {
   if (r.est === "prep") return `<button class="btn pri grande" data-acao="largada">🏁 Largada!</button>`;
   if (r.est === "fim") return "";
   const ultimo = r.t >= calc.n - 1;
-  const falta = calc.pendentes.map((c) => esc(c.nomeCav)).join(", ");
-  return `<button class="btn pri grande" data-acao="avancar">${ultimo ? "🏆 Encerrar corrida" : "Próximo trecho ▶"}</button>${falta ? `<p class="dica">Ainda não rolaram: ${falta} (o mestre rola por eles ao avançar).</p>` : ""}${ataquesPNJ(calc)}`;
+  return `<button class="btn pri grande" data-acao="avancar">${ultimo ? "🏆 Encerrar corrida" : "Próximo trecho ▶"}</button>${faltaRolar(calc)}${ataquesPNJ(calc)}`;
 }
 
 function linhaMestre(c, calc) {
@@ -726,6 +750,8 @@ function render() {
   const ativo = document.activeElement;
   if (ativo && ["INPUT", "SELECT", "TEXTAREA"].includes(ativo.tagName) && ativo.closest("#app") && !TELAO) { st.rendPendente = true; return; }
   st.rendPendente = false;
+  const digitados = [...document.querySelectorAll("[data-dg]")].filter((e) => e.value).map((e) => [e.dataset.dg, e.value]);
+  if (digitados.length) queueMicrotask(() => { for (const [m, v] of digitados) { const e = document.querySelector(`[data-dg="${m}"]`); if (e) e.value = v; } });
   const id = verId();
   const calc = calcular(st.mesa, st.jog, id);
   if (TELAO) {
@@ -768,6 +794,8 @@ document.addEventListener("click", async (ev) => {
       case "reiniciar": if (st.confirmar === "reiniciar") { st.confirmar = null; await reiniciar(); } else st.confirmar = "reiniciar"; break;
       case "aj": await ajustar(m, b.dataset.oq); break;
       case "rolarpor": await rolarPor(m); break;
+      case "digitar": await digitarRolagem(m, +document.querySelector(`[data-dg="${m}"]`)?.value, document.querySelector(`[data-dgch="${m}"]`)?.checked); break;
+      case "rolartodos": for (const c of calcular(st.mesa, st.jog, verId()).pendentes) await rolarPor(c.mid); break;
       case "tirar": await tirar(m); break;
       case "pv": await mudarPV(m, +b.dataset.v); break;
       case "ataque": st.ataque = m; break;
@@ -795,6 +823,8 @@ document.addEventListener("click", async (ev) => {
 document.addEventListener("input", (ev) => { if (ev.target.id === "apM") st.apM = ev.target.value; if (ev.target.id === "apV") st.apV = ev.target.value; });
 document.addEventListener("change", async (ev) => {
   const el = ev.target;
+  if (el.dataset.dg || el.dataset.dgch) return; // valor digitado pelo mestre: só vale ao tocar em OK
+
   if (el.id === "apM") st.apM = el.value;
   if (el.id === "apV") st.apV = el.value;
   try {
@@ -807,7 +837,9 @@ document.addEventListener("change", async (ev) => {
   } catch (e) { console.error(e); }
   render();
 });
-document.addEventListener("focusout", () => setTimeout(() => { if (st.rendPendente) render(); }, 0));
+document.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && ev.target.dataset?.dg) document.querySelector(`[data-acao=digitar][data-m="${ev.target.dataset.dg}"]`)?.click(); });
+// Ao sair de um campo, redesenha depois: se redesenhasse na hora, o botão clicado logo em seguida sumiria antes do clique.
+document.addEventListener("focusout", (ev) => { if (ev.relatedTarget?.closest?.("[data-acao]")) return; setTimeout(() => { if (st.rendPendente) render(); }, 250); });
 document.addEventListener("submit", async (ev) => {
   if (ev.target.id !== "nova") return;
   ev.preventDefault();

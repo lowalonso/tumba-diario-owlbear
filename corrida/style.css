@@ -261,3 +261,12 @@ body.modo-telao { background: #11131c; }
 .mont.st.g > .btn { align-self: stretch; margin-top: 6px; }
 .curio.lenda { color: #f3d48a; }
 .st-img img, .ico.foto img, .dado-tela .ico.foto img { mix-blend-mode: multiply; }
+/* mestre: quem falta rolar */
+.falta { margin: 8px 0; padding: 8px; border: 1px solid #c9a23a66; border-radius: 10px; background: #c9a23a14; }
+.falta.ok { border-color: #3fa76a66; background: #3fa76a14; }
+.falta h4 { margin: 0 0 6px; display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.falta .fr { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 5px 0; border-top: 1px solid #ffffff14; }
+.falta .fr .info { flex: 1 1 140px; display: flex; flex-direction: column; min-width: 0; }
+.falta .dg { display: inline-flex; gap: 4px; align-items: center; }
+.falta .dg input[type=number] { width: 52px; }
+.falta .dg label { display: inline-flex; gap: 3px; align-items: center; }

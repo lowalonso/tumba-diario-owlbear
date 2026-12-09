@@ -2,8 +2,8 @@
 // - abre a pista em tela grande quando o mestre manda;
 // - avisa o cavaleiro quando abre um trecho novo e ele precisa rolar.
 import OBR from "https://esm.sh/@owlbear-rodeo/sdk@3";
-import { CANAL_TELAO, MODAL_ID } from "./dados.js?v=1.0.18";
-import { lerSala, calcular, listaCorridas } from "./logica.js?v=1.0.18";
+import { CANAL_TELAO, MODAL_ID } from "./dados.js?v=1.0.19";
+import { lerSala, calcular, listaCorridas } from "./logica.js?v=1.0.19";
 
 const BASE = new URL("./index.html", location.href).href;
 let visto = {};
@@ -13,7 +13,7 @@ OBR.onReady(async () => {
     if (e.data?.fechar) return OBR.modal.close(MODAL_ID).catch(() => {});
     if (!e.data?.abrir) return;
     try { await OBR.modal.close(MODAL_ID); } catch { /* não estava aberto */ }
-    await OBR.modal.open({ id: MODAL_ID, url: `${BASE}?telao=1&c=${encodeURIComponent(e.data.c || "")}&v=1.0.18`, width: 1100, height: 700 });
+    await OBR.modal.open({ id: MODAL_ID, url: `${BASE}?telao=1&c=${encodeURIComponent(e.data.c || "")}&v=1.0.19`, width: 1100, height: 700 });
   });
 
   const eu = await OBR.player.getId();
