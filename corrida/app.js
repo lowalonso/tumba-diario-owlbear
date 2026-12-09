@@ -1,9 +1,10 @@
 import OBR from "https://esm.sh/@owlbear-rodeo/sdk@3";
-import { ROTA, PONTOS, MAPA_PROP, K_MESA, kJog, CANAL_LOG, CANAL_TELAO, MODAL_ID, MAX_CORREDORES, TIPOS, MONTARIAS, TRECHOS, PREMIOS } from "./dados.js?v=1.0.0";
+import { ROTA, PONTOS, MAPA_PROP, K_MESA, kJog, CANAL_LOG, CANAL_TELAO, MODAL_ID, MAX_CORREDORES, TIPOS, MONTARIAS, TRECHOS, PREMIOS } from "./dados.js?v=1.0.2";
 import {
   d20, rolarDados, lerSala, runVazio, listaCorridas, corridaDef, montaria, calcular, chaveRun,
   avaliar, rolagemAuto, textoRolagem, alvosPerto, chances, odd, oddTxt, resultadoApostas,
-} from "./logica.js?v=1.0.0";
+} from "./logica.js?v=1.0.2";
+import { rolarTeste, lerFicha } from "./dados3d.js?v=1.0.2";
 
 const q = new URLSearchParams(location.search);
 const TELAO = q.has("telao");
@@ -74,9 +75,16 @@ async function rolarMeu() {
   if (!c || calc.run.est !== "corre" || !c.trechos[t]?.pendente) return;
   st.ocupado = true;
   try {
+    render();
     const ch = st.modo === 3 ? 1 : 0;
     const pd = calc.combate && c.pv <= c.pvMax / 2 ? 1 : 0;
-    const roll = [d20(), d20(), ch ? 0 : st.modo, c.mod, ch, pd, Date.now()];
+    const m = ch ? 0 : st.modo;
+    const am = calc.run.aj?.[c.mid]?.[t]?.[1] || "";
+    const a = (m === 1 || ch ? 1 : 0) + (am === "v" ? 1 : 0), dz = (m === 2 ? 1 : 0) + (am === "d" ? 1 : 0) + pd;
+    const efetivo = a && dz ? 0 : a ? 1 : dz ? 2 : 0;
+    const bonus = c.mod + (calc.run.aj?.[c.mid]?.[t]?.[0] || 0);
+    const { d } = await rolarTeste(efetivo, bonus);
+    const roll = [d[0], d[1], m, c.mod, ch, pd, Date.now()];
     await salvarEu((eu) => { (eu.r[calc.rk] ||= {})[t] = roll; });
     const r = avaliar(roll, calc.run.aj?.[c.mid]?.[t], c.mt);
     await logar({
@@ -323,13 +331,20 @@ function mapa(calc, grande = false) {
   const url = st.mesa.mapa;
   const pts = ROTA.map(([x, y]) => `${(x * 100).toFixed(2)},${(y * 100).toFixed(2)}`).join(" ");
   const pontos = calc.n === 8 ? PONTOS.map((i, k) => `<span class="cp${calc.run.est === "corre" && calc.run.t === k ? " atual" : ""}" style="left:${ROTA[i][0] * 100}%;top:${ROTA[i][1] * 100}%" title="${esc(calc.nomes[k])}">${k + 1}</span>`).join("") : "";
-  const usados = {};
+  // espalha os ícones que caem quase no mesmo ponto (espiral em volta do ponto real)
+  const postos = [];
+  const raio = grande ? 0.05 : 0.065;
   const quem = calc.correndo.map((c) => {
-    const [x, y] = posMapa(c.total, calc);
-    const chave = `${Math.round(x * 60)},${Math.round(y * 60)}`;
-    const k = (usados[chave] = (usados[chave] ?? -1) + 1);
+    const [bx, by] = posMapa(c.total, calc);
+    let x = bx, y = by;
+    for (let k = 0; k < 40; k++) {
+      const ang = k * 2.4, rr = k ? raio * 0.75 * Math.sqrt(k) : 0;
+      x = bx + (Math.cos(ang) * rr) / MAPA_PROP; y = by + Math.sin(ang) * rr;
+      if (postos.every(([px, py]) => Math.hypot((px - x) * MAPA_PROP, py - y) >= raio)) break;
+    }
+    postos.push([x, y]);
     const fora = c.foraEm != null;
-    return `<div class="mc${fora ? " fora" : ""}${c.pid === st.eu.id ? " eu" : ""}" style="left:${x * 100}%;top:${y * 100}%;--k:${k};--cor:${c.mt.cor}" title="${esc(c.nomeCav)} com ${esc(c.mt.nome)}: ${c.total} pés">${icone(c.mt)}${grande ? `<em>${esc(c.nomeCav)}</em>` : ""}</div>`;
+    return `<div class="mc${fora ? " fora" : ""}${c.pid === st.eu.id ? " eu" : ""}" style="left:${x * 100}%;top:${y * 100}%;--cor:${c.mt.cor}" title="${esc(c.nomeCav)} com ${esc(c.mt.nome)}: ${c.total} pés">${icone(c.mt)}${grande && c.pos && !fora ? `<em>${c.pos}</em>` : ""}</div>`;
   }).join("");
   const [sx, sy] = ROTA[0], [fx, fy] = ROTA[ROTA.length - 1];
   return `<div class="mapa${url ? "" : " sem"}${grande ? " grande" : ""}" style="${url ? `background-image:url('${esc(url)}')` : ""}">
@@ -390,12 +405,6 @@ function painelApostas(calc) {
   const od = oddsDe(calc);
   const nome = (mid) => montaria(st.mesa, mid)?.nome || mid;
   const res = resultadoApostas(calc, st.jog);
-  if (st.eu.gm) {
-    if (!res.length && r.est !== "prep") return "";
-    const tab = calc.correndo.filter((c) => c.foraEm == null).sort((a, b) => od[a.mid] - od[b.mid]).map((c) => `<span class="odd">${esc(c.mt.nome)} <b>${oddTxt(od[c.mid])}</b></span>`).join("");
-    const lista = res.map((a) => `<p><b>${esc(a.nome)}</b>: ${a.itens.map((i) => `${i.valor} PO em ${esc(nome(i.mid))} (${oddTxt(i.o)})${r.est === "fim" ? (i.ganhou ? " ✅" : " ❌") : ""}`).join(", ")}${r.est === "fim" ? ` → ${a.recebe ? `recebe <b>${a.recebe} PO</b>` : "perdeu"}` : ""}</p>`).join("");
-    return `<section class="card apostas"><h3>🎲 Apostas</h3>${r.est === "prep" ? `<div class="odds">${tab}</div>` : ""}${lista || `<p class="dica">Nenhuma aposta ainda.</p>`}</section>`;
-  }
   const meu = res.find((a) => a.pid === st.eu.id);
   const minhas = meu ? meu.itens.map((i, k) => `<li>${i.valor} PO em <b>${esc(nome(i.mid))}</b> (${oddTxt(i.o)})${r.est === "fim" ? (i.ganhou ? ` ✅ +${Math.floor(i.valor * (i.o + 1))} PO` : " ❌") : ""}${r.est === "prep" ? ` <button class="b" data-acao="cancelar-aposta" data-i="${k}" title="Cancelar">×</button>` : ""}</li>`).join("") : "";
   let form = "";
@@ -404,7 +413,13 @@ function painelApostas(calc) {
       .map((c) => `<option value="${c.mid}"${st.apM === c.mid ? " selected" : ""}>${esc(c.mt.nome)} · ${esc(c.nomeCav)} (${oddTxt(od[c.mid])})</option>`).join("");
     form = `<div class="aposta"><select id="apM">${opts}</select><input id="apV" type="number" min="1" value="${st.apV || 10}"><span>PO</span><button class="btn pri mini" data-acao="apostar">Apostar</button></div>
       <p class="dica">Se o seu escolhido vencer, você recebe o valor apostado vezes (odds + 1). Tire o valor do seu cartão de Moedas na ficha.</p>`;
-  } else if (!minhas) return "";
+  }
+  if (st.eu.gm) {
+    const lista = res.map((a) => `<p><b>${esc(a.nome)}</b>: ${a.itens.map((i) => `${i.valor} PO em ${esc(nome(i.mid))} (${oddTxt(i.o)})${r.est === "fim" ? (i.ganhou ? " ✅" : " ❌") : ""}`).join(", ")}${r.est === "fim" ? ` → ${a.recebe ? `recebe <b>${a.recebe} PO</b>` : "perdeu"}` : ""}</p>`).join("");
+    if (!form && !lista) return "";
+    return `<section class="card apostas"><h3>🎲 Apostas</h3>${form}${minhas ? `<p class="dica">Suas apostas (mestre):</p><ul class="minhas">${minhas}</ul>` : ""}${lista ? `<p class="dica">Todas as apostas:</p>${lista}` : ""}</section>`;
+  }
+  if (!form && !minhas) return "";
   return `<section class="card apostas"><h3>🎲 Apostas</h3>${form}${minhas ? `<ul class="minhas">${minhas}</ul>` : ""}${r.est === "fim" && meu ? `<p><b>${meu.recebe ? `Você recebe ${meu.recebe} PO` : "Não foi dessa vez."}</b></p>` : ""}</section>`;
 }
 
@@ -431,9 +446,10 @@ function cartaoMontaria(c, calc, { escolha = false } = {}) {
   </div>`;
 }
 
-function painelJogador(calc) {
+function painelJogador(calc, compacto = false) {
   if (st.eu.gm) return "";
   const c = calc.corredores.find((x) => x.pid === st.eu.id);
+  if (!c && compacto) return `<p class="dica">Você não está nesta corrida. Escolha a montaria no painel da extensão.</p>`;
   const eu = st.jog[st.eu.id] || {};
   const pedido = eu.esc?.[calc.def.id]?.[0];
   if (!c) {
@@ -457,15 +473,17 @@ function painelJogador(calc) {
     acao = `<div class="modos">${modos.map(([nm, v]) => `<button class="chip${st.modo === v ? " on" : ""}" data-acao="modo" data-v="${v}">${nm}</button>`).join("")}</div>
       ${st.modo === 3 ? `<p class="dica">Chicote dá vantagem.${louco ? " <b>Cuidado:</b> se falhar por 5 ou mais, o dinossauro enlouquece e sai da corrida." : ""}</p>` : ""}
       ${extras.length ? `<p class="dica">${extras.join(" · ")}</p>` : ""}
-      <button class="btn pri grande" data-acao="rolar" ${st.ocupado ? "disabled" : ""}>🎲 Rolar Adestrar Animais (${sinal(c.mod)}) · CD ${c.mt.t.cd}</button>`;
+      <button class="btn pri grande" data-acao="rolar" ${st.ocupado ? "disabled" : ""}>${st.ocupado ? "🎲 Rolando…" : "🎲 Rolar"} Adestrar Animais (${sinal(c.mod)}) · CD ${c.mt.t.cd}</button>`;
   } else acao = `<p class="res ${tr.res}">${textoRolagem(tr)}</p><p class="dica">Esperando os outros e o mestre passar para o próximo trecho.</p>`;
+  if (compacto) return `<section class="card eu"><div class="linha">${icone(c.mt)}<div class="info"><b>${esc(c.nomeCav)} · ${esc(c.mt.nome)}</b><small>${sinal(c.mod)} · CD ${c.mt.t.cd}${louco ? "*" : ""} · ${c.total} pés · ${c.pos || "—"}º</small></div></div>${acao}${blocoAtaque(c, calc)}</section>`;
   return `<section class="card eu">
     <div class="linha">${icone(c.mt, "g")}<div class="info"><b>${esc(c.mt.nome)}</b><small>${esc(c.mt.t.nome)} · desl. ${c.mt.t.d[0]}/${c.mt.t.d[1]} · CD ${c.mt.t.cd}${louco ? "*" : ""}${calc.combate ? ` · PV ${c.pv}/${c.pvMax}` : ""}</small></div>
       <div class="total"><b>${c.total}</b><small>pés · ${c.pos || "—"}º</small></div></div>
     <div class="campos">
       <label>Cavaleiro <input data-campo="nome" value="${esc(eu.nome || st.eu.nome)}" maxlength="30"></label>
-      <label title="Sem proficiência? Use o seu modificador de Sabedoria.">Adestrar Animais <input data-campo="mod" type="number" value="${+eu.mod || 0}" min="-5" max="20"></label>
+      <label title="Vem da sua ficha do DiceCloud. Sem proficiência? Use o seu modificador de Sabedoria.">Adestrar Animais${st.ficha?.mod != null ? " (da ficha)" : ""} <input data-campo="mod" type="number" value="${+eu.mod || 0}" min="-5" max="20"></label>
     </div>
+    ${st.fichaMsg === "sem" ? `<p class="aviso">Não achei sua ficha do DiceCloud neste navegador. Carregue a ficha na extensão DiceCloud ou digite seu bônus de Adestrar Animais acima.</p>` : ""}
     ${acao}
     ${blocoAtaque(c, calc)}
     ${ficha(c)}
@@ -490,6 +508,15 @@ function painelMestre(calc) {
   return `<section class="card mestre"><h3>Mestre</h3><div class="botoes">${botoes}</div>
     ${dica ? `<p class="dica">💡 ${esc(dica)}</p>` : ""}
     <div class="linhas">${linhas}</div></section>`;
+}
+
+function botoesTelao(calc) {
+  const r = calc.run;
+  if (r.est === "prep") return `<button class="btn pri grande" data-acao="largada">🏁 Largada!</button>`;
+  if (r.est === "fim") return "";
+  const ultimo = r.t >= calc.n - 1;
+  const falta = calc.pendentes.map((c) => esc(c.nomeCav)).join(", ");
+  return `<button class="btn pri grande" data-acao="avancar">${ultimo ? "🏆 Encerrar corrida" : "Próximo trecho ▶"}</button>${falta ? `<p class="dica">Ainda não rolaram: ${falta} (o mestre rola por eles ao avançar).</p>` : ""}`;
 }
 
 function linhaMestre(c, calc) {
@@ -597,7 +624,7 @@ function render() {
   const calc = calcular(st.mesa, st.jog, id);
   if (TELAO) {
     $("#app").innerHTML = `<div class="telao"><header><h1>🏁 ${esc(calc.def.nome)}</h1><div>${statusLinha(calc)}</div><button class="btn mini" data-acao="fechar">Fechar</button></header>
-      ${calc.run.est === "corre" && TRECHOS[calc.run.t] ? `<p class="narra-t">📣 <b>${esc(TRECHOS[calc.run.t].nome)}:</b> ${esc(TRECHOS[calc.run.t].leia)}</p>` : ""}<div class="lado">${mapa(calc, true)}${pista(calc, true)}</div>
+      ${calc.run.est === "corre" && TRECHOS[calc.run.t] ? `<p class="narra-t">📣 <b>${esc(TRECHOS[calc.run.t].nome)}:</b> ${esc(TRECHOS[calc.run.t].leia)}</p>` : ""}<div class="lado">${mapa(calc, true)}<div>${pista(calc, true)}${st.eu.gm ? botoesTelao(calc) : painelJogador(calc, true)}</div></div>
       <div class="top">${calc.ordem.slice(0, 12).map((c) => `<span style="--cor:${c.mt.cor}">${c.foraEm != null ? "✖" : `${c.pos}º`} ${icone(c.mt)} ${esc(c.nomeCav)} <b>${c.total}</b></span>`).join("")}</div></div>`;
     return;
   }
@@ -684,9 +711,25 @@ document.addEventListener("submit", async (ev) => {
   render();
 });
 
+/** Puxa nome e Adestrar Animais da ficha do DiceCloud (se o jogador carregou a ficha na extensão DiceCloud). */
+async function sincronizarFicha() {
+  try {
+    const f = await lerFicha();
+    if (!f) { st.fichaMsg = "sem"; render(); return; }
+    st.ficha = f;
+    const atual = (await OBR.room.getMetadata())[kJog(st.eu.id)] || {};
+    if ((f.mod != null && atual.mod !== f.mod) || (f.nome && atual.nome !== f.nome)) {
+      await salvarEu((eu) => { if (f.mod != null) eu.mod = f.mod; if (f.nome) eu.nome = f.nome; });
+    }
+    render();
+  } catch (e) { console.warn("[Corrida] ficha", e); st.fichaMsg = "erro"; render(); }
+}
+
 function aplicar(meta) {
   st.meta = meta;
   const { mesa, jog } = lerSala(meta);
+  // jogador que o mestre pôs numa montaria mas ainda não abriu a extensão: usa o nome do Owlbear
+  for (const p of st.festa || []) if (!jog[p.id]) jog[p.id] = { nome: p.name, mod: 0, esc: {}, r: {} };
   st.mesa = mesa; st.jog = jog;
   render();
 }
@@ -698,7 +741,8 @@ OBR.onReady(async () => {
   if (TELAO) document.body.classList.add("modo-telao");
   OBR.player.onChange((p) => { st.eu.nome = p.name; const gm = p.role === "GM"; if (gm !== st.eu.gm) { st.eu.gm = gm; render(); } });
   st.festa = await OBR.party.getPlayers();
-  OBR.party.onChange((ps) => { st.festa = ps; render(); });
+  if (!st.eu.gm && !TELAO) sincronizarFicha();
+  OBR.party.onChange(async (ps) => { st.festa = ps; aplicar(await OBR.room.getMetadata()); });
   aplicar(await OBR.room.getMetadata());
   OBR.room.onMetadataChange(aplicar);
 });

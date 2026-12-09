@@ -65,12 +65,12 @@ label.mini input { width: 48px; padding: 3px 4px; }
 .mapa .flag { position: absolute; transform: translate(-50%, -70%); font-size: 14px; }
 .mapa .cp { position: absolute; transform: translate(-50%, -50%); width: 16px; height: 16px; border-radius: 50%; background: #f5d33b; color: #241a08; font-size: 10px; font-weight: 800; display: grid; place-items: center; border: 1px solid #000a; }
 .mapa .cp.atual { box-shadow: 0 0 0 3px #fff, 0 0 12px #f5d33b; }
-.mapa .mc { position: absolute; transform: translate(calc(-50% + var(--k) * 9px), calc(-50% - var(--k) * 6px)); transition: left 1.2s ease, top 1.2s ease; z-index: 2; display: flex; flex-direction: column; align-items: center; }
+.mapa .mc { position: absolute; transform: translate(-50%, -50%); transition: left 1.2s ease, top 1.2s ease; z-index: 2; display: flex; flex-direction: column; align-items: center; }
 .mapa .mc .ico { width: 22px; height: 22px; }
 .mapa .mc .ico .emo { font-size: 14px; }
 .mapa .mc.eu .ico { box-shadow: 0 0 0 2px #fff, 0 0 10px var(--accent); }
 .mapa .mc.fora { opacity: .45; filter: grayscale(1); }
-.mapa .mc em { font-style: normal; font-size: 11px; font-weight: 700; background: #000b; padding: 0 4px; border-radius: 4px; white-space: nowrap; }
+.mapa .mc em { position: absolute; right: -6px; bottom: -4px; font-style: normal; font-size: 10px; font-weight: 800; background: #000d; color: #fff; min-width: 15px; height: 15px; line-height: 15px; text-align: center; border-radius: 99px; }
 .mapa .semmapa { position: absolute; left: 8px; bottom: 6px; color: #fffc; font-size: 11px; text-shadow: 0 1px 2px #000; }
 .mapa.grande .mc .ico { width: 34px; height: 34px; }
 .mapa.grande .mc .ico .emo { font-size: 22px; }
@@ -177,3 +177,5 @@ body.modo-telao { background: #11131c; }
 .narra-t { font-family: var(--serif); font-size: 15px; margin: 0 0 10px; }
 .btn.pri small { color: var(--accent-text); opacity: .75; font-weight: 500; }
 .selo { align-self: flex-start; }
+.telao .lado > div > .card, .telao .lado > div > .btn { margin-top: 10px; }
+.telao .card.eu .modos { margin-top: 6px; }

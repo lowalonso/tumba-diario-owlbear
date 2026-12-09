@@ -1,5 +1,5 @@
 // Regras da corrida, sem Owlbear: dá para testar no Node.
-import { TIPOS, MONTARIAS, CORRIDAS, TRECHOS, K_MESA, ID } from "./dados.js?v=1.0.0";
+import { TIPOS, MONTARIAS, CORRIDAS, TRECHOS, K_MESA, ID } from "./dados.js?v=1.0.2";
 
 export const d20 = () => {
   const a = new Uint32Array(1);
