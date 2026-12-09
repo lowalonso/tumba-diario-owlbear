@@ -1,10 +1,10 @@
 import OBR from "https://esm.sh/@owlbear-rodeo/sdk@3";
-import { ROTA, PONTOS, MAPA_PROP, K_MESA, kJog, CANAL_LOG, CANAL_TELAO, MODAL_ID, MAX_CORREDORES, MAX_JOGADORES, IMG_COMMONS, TIPOS, MONTARIAS, TRECHOS, PREMIOS } from "./dados.js?v=1.0.11";
+import { ROTA, PONTOS, MAPA_PROP, K_MESA, kJog, CANAL_LOG, CANAL_TELAO, MODAL_ID, MAX_CORREDORES, MAX_JOGADORES, IMG_COMMONS, TIPOS, MONTARIAS, TRECHOS, PREMIOS } from "./dados.js?v=1.0.12";
 import {
   d20, rolarDados, lerSala, runVazio, listaCorridas, corridaDef, montaria, calcular, chaveRun,
   avaliar, rolagemAuto, atributos, vagasJogadores, ESPECIES, IMG_PADRAO, casarImagens, desvCombate, motivoDesv, textoRolagem, alvosPerto, chances, odd, oddTxt, resultadoApostas,
-} from "./logica.js?v=1.0.11";
-import { rolarTeste, lerFicha, rolarNotacao } from "./dados3d.js?v=1.0.11";
+} from "./logica.js?v=1.0.12";
+import { rolarTeste, lerFicha, rolarNotacao } from "./dados3d.js?v=1.0.12";
 
 const q = new URLSearchParams(location.search);
 const TELAO = q.has("telao");
@@ -511,7 +511,7 @@ function cartaoMontaria(c, calc, { escolha = false, grande = false } = {}) {
       ${barras(c.mt)}
       <div class="tags">${guiar(t)}${t.louco ? `<span class="tag dif" title="Com chicote, falhar por 5 ou mais faz o dinossauro enlouquecer">⚠ temperamental</span>` : ""}</div>
       ${c.mt.curio?.[0] ? `<p class="curio">🦴 <b>Fato:</b> ${esc(c.mt.curio[0])}</p>` : ""}${c.mt.curio?.[1] ? `<p class="curio lenda">✨ <b>Dizem em Chult:</b> ${esc(c.mt.curio[1])}</p>` : ""}
-      ${c.mt.nota ? `<p class="nota">${esc(c.mt.nota)}</p>` : ""}</div>
+      </div>
     ${pode ? `<button class="btn pri mini" data-acao="montar" data-m="${c.mid}">Montar</button>` : livre ? `<small class="lotado">3 jogadores já escolheram</small>` : ""}
   </div>`;
 }

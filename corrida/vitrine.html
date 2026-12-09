@@ -4,14 +4,14 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Corrida de Dinossauros · vitrine dos cartões</title>
-    <link rel="stylesheet" href="./style.css?v=1.0.11" />
+    <link rel="stylesheet" href="./style.css?v=1.0.12" />
     <style>body { padding: 16px; } h2 { margin: 18px 0 8px; } .monts.grade { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }</style>
   </head>
   <body class="modo-telao">
     <div id="app"></div>
     <script type="module">
-      import { CORRIDAS } from "./dados.js?v=1.0.11";
-      import { montaria, atributos, ESPECIES } from "./logica.js?v=1.0.11";
+      import { CORRIDAS } from "./dados.js?v=1.0.12";
+      import { montaria, atributos, ESPECIES } from "./logica.js?v=1.0.12";
       const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
       const barras = (mt) => { const a = atributos(mt); return `<div class="trunfo">${[["vel", "Velocidade"], ["atk", "Ataque"], ["def", "Defesa"]].map(([k, nm]) => `<div class="tb"><span>${nm}</span><i><b class="tb-${k}" style="width:${Math.round(a[k] * 100)}%"></b></i></div>`).join("")}</div>`; };
       const guiar = (t) => (t.cd >= 15 ? `<span class="tag dif">difícil de guiar</span>` : t.cd <= 10 ? `<span class="tag fac">fácil de guiar</span>` : `<span class="tag">guia normal</span>`);
@@ -23,7 +23,7 @@
           ${barras(mt)}
           <div class="tags">${guiar(mt.t)}${mt.t.louco ? `<span class="tag dif">⚠ temperamental</span>` : ""}</div>
           ${mt.curio?.[0] ? `<p class="curio">🦴 <b>Fato:</b> ${esc(mt.curio[0])}</p>` : ""}${mt.curio?.[1] ? `<p class="curio lenda">✨ <b>Dizem em Chult:</b> ${esc(mt.curio[1])}</p>` : ""}
-          ${mt.nota ? `<p class="nota">${esc(mt.nota)}</p>` : ""}</div></div>`;
+          </div></div>`;
       const q = new URLSearchParams(location.search).get("c");
       document.getElementById("app").innerHTML = CORRIDAS.filter((d) => !q || d.id === q).map((d) => `<h2>🏁 ${esc(d.nome)}</h2><div class="monts grade">${d.montarias.map((id) => cartao(montaria({}, id))).join("")}</div>`).join("");
     </script>
